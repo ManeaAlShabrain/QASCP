@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import time
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 import jwt
@@ -18,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import jsonschema
 import psycopg
 from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
 import qascp
 from qascp.config import Settings
@@ -44,6 +46,9 @@ class TenantFoundation(unittest.TestCase):
         return OIDC(self.lab.issuer.url, "qascp-api", str(self.lab.folder/"ca.crt"))
 
     def test_01_real_https_two_tenants_and_persisted_contract_audit(self):
+        status = self.admin("SELECT pg_read_file('/proc/self/status')")[0][0]
+        uid = next(line for line in status.splitlines() if line.startswith("Uid:"))
+        self.assertNotEqual(uid.split()[1], "0", "PostgreSQL must drop root privileges")
         for index, tenant in enumerate(TENANTS):
             response = self.lab.request(tenant)
             self.assertEqual(response.status_code, 200, response.text)
@@ -69,6 +74,12 @@ class TenantFoundation(unittest.TestCase):
         cases += [jwt.encode(claims, "synthetic-nonsecret-hmac-input-32-bytes", algorithm="HS256", headers={"kid": "initial", "typ": "at+jwt"}),
                   jwt.encode(claims, self.lab.issuer.key, algorithm="RS256", headers={"kid": "initial", "typ": "JWT"}),
                   jwt.encode(claims, self.lab.issuer.key, algorithm="RS256", headers={"kid": "initial", "typ": "at+jwt", "jku": self.lab.issuer.url+"/jwks"})]
+        wrong_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cases.append(jwt.encode(claims, wrong_key, algorithm="RS256", headers={"kid": "initial", "typ": "at+jwt"}))
+        original = self.lab.issuer.token()
+        header, payload, signature = original.split(".")
+        changed = ("A" if signature[0] != "A" else "B")+signature[1:]
+        cases.append(".".join((header, payload, changed)))
         for token in cases:
             with self.subTest(length=len(token)):
                 result = self.lab.request(token=token)
@@ -85,6 +96,10 @@ class TenantFoundation(unittest.TestCase):
         # Tenant and role claims cannot override current server-owned membership.
         self.assertEqual(self.lab.request(token=self.lab.issuer.token(sub="unregistered", roles=["admin"], tenant_id=TENANTS[0])).status_code, 403)
         self.assertEqual(self.lab.request(token=self.lab.issuer.token(roles=["admin"], tenant_id=TENANTS[1])).json()["tenant_id"], TENANTS[0])
+        headers = [("Authorization", "Bearer "+self.lab.issuer.token()), ("X-Tenant-ID", TENANTS[0]), ("X-Tenant-ID", TENANTS[1])]
+        self.assertEqual(self.lab.client.get("/api/v2/tenancy/current", headers=headers).status_code, 400)
+        self.assertEqual(self.lab.client.request("GET", "/api/v2/tenancy/current", content=b"unexpected",
+                         headers={"Authorization": "Bearer "+self.lab.issuer.token(), "X-Tenant-ID": TENANTS[0]}).status_code, 400)
 
     def test_04_revocation_permission_and_workload_separation(self):
         token = self.lab.issuer.token()
@@ -251,6 +266,135 @@ class TenantFoundation(unittest.TestCase):
         for secret in [*self.lab.passwords, "sensitive-token-sentinel"]:
             self.assertNotIn(secret, logs)
 
+    def test_15_postgres_certificate_and_hostname_denial(self):
+        invalid_ca = self.lab.folder/"untrusted-ca.crt"
+        other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        # A syntactically valid unrelated CA from a separately generated test lab.
+        from support import material
+        other = self.lab.folder/"other-ca"
+        other.mkdir()
+        material(other)
+        invalid_ca.write_bytes((other/"ca.crt").read_bytes())
+        for change in ({"host": "127.0.0.1"}, {"sslrootcert": str(invalid_ca)}):
+            with self.subTest(change=list(change)), self.assertRaises(psycopg.OperationalError):
+                psycopg.connect(make_conninfo(self.lab.connections[TENANTS[0]], **change))
+
+    def test_16_oidc_redirect_slow_exchange_and_cache_concurrency(self):
+        verifier = self.oidc()
+        valid = self.lab.issuer.token()
+        verifier.verify(valid)
+        try:
+            self.lab.issuer.redirect = True
+            with self.assertRaises(IdentityError):
+                self.oidc().verify(valid)
+        finally:
+            self.lab.issuer.redirect = False
+        now = int(time.time())
+        unknown = jwt.encode({"iss": self.lab.issuer.url, "aud": "qascp-api", "sub": "same-subject",
+                              "iat": now, "exp": now+300, "amr": ["mfa"]}, self.lab.issuer.key,
+                             algorithm="RS256", headers={"kid": "unknown", "typ": "at+jwt"})
+        verifier.last_refresh = float("-inf")
+        self.lab.issuer.trickle = 0.2
+        try:
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                started = time.monotonic()
+                pending = executor.submit(verifier.verify, unknown)
+                time.sleep(0.3)
+                cached_started = time.monotonic()
+                self.assertEqual(verifier.verify(valid).subject, "same-subject")
+                self.assertLess(time.monotonic()-cached_started, 0.5)
+                with self.assertRaises(IdentityError):
+                    pending.result(timeout=4)
+                self.assertLess(time.monotonic()-started, 4)
+            # Timed-out child is killed/reaped; no abandoned fetch worker remains.
+            processes = subprocess.check_output(["ps", "-eo", "args"], text=True)
+            self.assertNotIn("-I -m qascp.oidc_fetch "+self.lab.issuer.url, processes)
+        finally:
+            self.lab.issuer.trickle = 0
+
+    def test_17_concurrent_revocation_cannot_commit_over_inflight_read(self):
+        from qascp.identity import Identity
+        tenancy = Tenancy(self.lab.connections)
+        tenancy.open()
+        # A real locked lookup retains the shared membership lock until commit.
+        try:
+            with psycopg.connect(self.lab.connections[TENANTS[0]], autocommit=True) as reader:
+                with reader.transaction():
+                    reader.execute("SELECT set_config('qascp.tenant_id',%s,true)", (TENANTS[0],))
+                    reader.execute("SELECT * FROM qascp.lock_membership(%s,%s,%s)", (TENANTS[0], self.lab.issuer.url, "same-subject")).fetchone()
+                    with psycopg.connect(self.lab.admin, autocommit=True) as revoker:
+                        revoker.execute("SET lock_timeout='200ms'")
+                        with self.assertRaises(psycopg.errors.LockNotAvailable):
+                            revoker.execute("UPDATE qascp.membership SET active=false WHERE tenant_id=%s", (TENANTS[0],))
+            self.admin("UPDATE qascp.membership SET active=false,authorization_version=authorization_version+1 WHERE tenant_id=%s", (TENANTS[0],))
+            self.assertEqual(self.lab.request().status_code, 403)
+        finally:
+            self.admin("UPDATE qascp.membership SET active=true,authorization_version=authorization_version+1 WHERE tenant_id=%s", (TENANTS[0],))
+            tenancy.close()
+
+    def test_18_configuration_rejects_ambient_weak_ambiguous_and_cross_role_inputs(self):
+        path = self.lab.folder/"config-negative.json"
+        settings_env = {"QASCP_OIDC_ISSUER": self.lab.issuer.url, "QASCP_OIDC_AUDIENCE": "qascp-api",
+                        "QASCP_OIDC_CA_FILE": str(self.lab.folder/"ca.crt"), "QASCP_TENANT_CONNECTIONS_FILE": str(path)}
+        variants = [{TENANTS[0]: make_conninfo(self.lab.connections[TENANTS[0]], sslmode="require")},
+                    {TENANTS[0]: make_conninfo(self.lab.connections[TENANTS[0]], options="-c search_path=public")},
+                    {TENANTS[0]: self.lab.connections[TENANTS[1]]}, {}, {"invalid": self.lab.connections[TENANTS[0]]}]
+        for value in variants:
+            path.write_text(json.dumps(value))
+            path.chmod(0o600)
+            with self.subTest(variant=list(value)), patch.dict(os.environ, settings_env, clear=True):
+                with self.assertRaises(ValueError) as error:
+                    Settings.load()
+                for secret in self.lab.passwords:
+                    self.assertNotIn(secret, str(error.exception))
+        path.write_text(json.dumps(self.lab.connections))
+        with patch.dict(os.environ, {**settings_env, "PGOPTIONS": "-c search_path=public"}, clear=True):
+            with self.assertRaises(ValueError):
+                Settings.load()
+        with patch.dict(os.environ, settings_env, clear=True):
+            self.assertEqual(len(Settings.load().tenants), 2)
+        path.chmod(0o644)
+        with patch.dict(os.environ, settings_env, clear=True):
+            with self.assertRaises(ValueError):
+                Settings.load()
+        path.chmod(0o600)
+        path.write_text('{"duplicate":"one","duplicate":"two"}')
+        with patch.dict(os.environ, settings_env, clear=True):
+            with self.assertRaises(ValueError):
+                Settings.load()
+
+    def test_19_failed_clean_migration_rolls_back_schema_and_ledger(self):
+        import tempfile
+        name = "qascp_rollback_"+uuid4().hex
+        admin = make_conninfo(self.lab.admin, dbname=name)
+        migrator = make_conninfo(self.lab.migrator, dbname=name)
+        with psycopg.connect(self.lab.admin, autocommit=True) as conn:
+            conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+            conn.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(name)))
+            conn.execute(sql.SQL("GRANT CONNECT,CREATE ON DATABASE {} TO qascp_migrator").format(sql.Identifier(name)))
+        try:
+            with psycopg.connect(admin) as conn:
+                conn.execute("GRANT USAGE,CREATE ON SCHEMA public TO qascp_migrator")
+            class Resources:
+                def __init__(self, folder):
+                    self.folder = folder
+
+                def joinpath(self, name):
+                    return self.folder
+            with tempfile.TemporaryDirectory() as folder:
+                migration = Path(folder)/"001_tenancy.sql"
+                original = files("qascp").joinpath("migrations/001_tenancy.sql").read_text()
+                migration.write_text(original+"\nSELECT 1/0;\n")
+                with patch("qascp.migrate.files", return_value=Resources(Path(folder))):
+                    with self.assertRaises(psycopg.errors.DivisionByZero):
+                        migrate(migrator)
+            with psycopg.connect(admin) as conn:
+                self.assertIsNone(conn.execute("SELECT to_regnamespace('qascp')").fetchone()[0])
+                self.assertIsNone(conn.execute("SELECT to_regclass('public.qascp_migrations')").fetchone()[0])
+        finally:
+            with psycopg.connect(self.lab.admin, autocommit=True) as conn:
+                conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+
     def test_99_liveness_and_invalid_auth_work_during_database_outage(self):
         subprocess.run(["docker", "pause", self.lab.name], check=True, capture_output=True, timeout=10)
         try:
@@ -259,6 +403,7 @@ class TenantFoundation(unittest.TestCase):
             self.assertEqual(self.lab.request().status_code, 503)
         finally:
             subprocess.run(["docker", "unpause", self.lab.name], check=True, capture_output=True, timeout=10)
+        self.assertEqual(self.lab.request().status_code, 200)
 
 
 if __name__ == "__main__":

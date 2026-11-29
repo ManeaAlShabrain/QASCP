@@ -9,11 +9,16 @@ P2-V01/02. [ADR-P2-001](../architecture/ADR-P2-001_TENANT_FOUNDATION.md)
 defines scope, provenance/alternatives, trusted tenant context, actual database
 roles, new foundation interface and mandatory tests before implementation.
 
-Current work: verify exact dependency/image candidates before installing them,
-then implement FastAPI/OIDC/PostgreSQL migrations and actual two-tenant integration
-tests. Discovery downloads/inspects candidate wheels and registry manifests; it
-is not a successful application build or a security/licence clearance. Every
-result must bind its actual candidate SHA and environment.
+Current2026-11-29: FastAPI/OIDC/PostgreSQL code, migrations, original contracts,
+installed-wheel tests and required CI are implemented in DraftPR50. Supported
+tests exposed and corrected test TLS and stalled-database waits; fifteen live
+integration tests subsequently passed. The image scan then rejected known
+High/Critical dependencies. Image remediation and the separate review's OIDC
+absolute-deadline correction are under retest; no package acceptance is claimed.
+See [implementation, limits and preserved failures](P2_TENANT_FOUNDATION.md).
+Initial discovery was download/inspection only, preceding installation; it was
+not application validation or security/licence clearance. Bind current results
+to their actual candidate SHA/tree, image and installed wheel.
 
 P1 source/risk/architecture ratification and all nineteen internal package
 assignments are actual owner decisions now, not missing preparation. Operational

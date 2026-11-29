@@ -1,0 +1,31 @@
+{
+  "index_sha256": "bbba96da956403cb6149ee1a550e705b532aa2b0798613ad056802d2d7eb3a01",
+  "limits": "Downloaded only; apk must verify repository signatures before installation; not a vulnerability or legal clearance",
+  "packages": [
+    {
+      "declared_license": "MIT",
+      "dependencies": "so:libc.musl-x86_64.so.1 so:liblzma.so.5 so:libz.so.1",
+      "filename": "libxml2-2.13.9-r5.apk",
+      "name": "libxml2",
+      "origin": "libxml2",
+      "sha256": "b7d56295eab909875e724992b53ccc242fa792b40d682f303595f958a97b0224",
+      "upstream": "https://gitlab.gnome.org/GNOME/libxml2",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-2.13.9-r5.apk",
+      "version": "2.13.9-r5"
+    },
+    {
+      "declared_license": "MIT",
+      "dependencies": "so:libc.musl-x86_64.so.1",
+      "filename": "su-exec-0.3-r0.apk",
+      "name": "su-exec",
+      "origin": "su-exec",
+      "sha256": "4003163f58cd4a75df79973171d25e4912df4284d8bac9850ac267b58b969be5",
+      "upstream": "https://github.com/ncopa/su-exec",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/su-exec-0.3-r0.apk",
+      "version": "0.3-r0"
+    }
+  ],
+  "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46205937300",
+  "source_sha": "2815de5140406138ac473586a14ebaae2bb5850c"
+}

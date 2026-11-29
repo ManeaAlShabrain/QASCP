@@ -11,10 +11,13 @@ from uuid import UUID
 import psycopg
 from psycopg import sql
 
-from qascp.config import strict_json, uuid_text
+from qascp.config import https_origin, strict_json, tls_dsn, uuid_text
 
 
 def bootstrap(admin_dsn, migrator_password):
+    tls_dsn(admin_dsn)
+    if not isinstance(migrator_password, str) or not 32 <= len(migrator_password) <= 256:
+        raise ValueError("Strong operator-generated credential required")
     with psycopg.connect(admin_dsn) as conn:
         database = conn.execute("SELECT current_database()").fetchone()[0]
         for role in ("qascp_owner", "qascp_metadata"):
@@ -28,6 +31,12 @@ def bootstrap(admin_dsn, migrator_password):
 
 
 def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor):
+    tls_dsn(admin_dsn)
+    https_origin(issuer)
+    if (not isinstance(password, str) or not 32 <= len(password) <= 256
+            or not isinstance(subject, str) or not 1 <= len(subject) <= 256
+            or not isinstance(display_name, str) or not 1 <= len(display_name) <= 200):
+        raise ValueError("Invalid provisioning input")
     uuid_text(tenant)
     uuid_text(actor)
     role = "qascp_t_" + tenant.replace("-", "")

@@ -2,11 +2,12 @@
 
 import base64
 from dataclasses import dataclass
+import os
 import re
-import ssl
+import subprocess
+import sys
 from threading import Lock
 import time
-from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 import jwt
 from jwt.algorithms import RSAAlgorithm
@@ -18,11 +19,6 @@ class IdentityError(Exception):
     """Untrusted or unavailable identity evidence; no token values retained."""
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise IdentityError("Redirect denied")
-
-
 @dataclass(frozen=True)
 class Identity:
     issuer: str
@@ -32,30 +28,24 @@ class Identity:
 class OIDC:
     def __init__(self, issuer, audience, ca=None):
         self.issuer, self.audience = issuer, audience
-        self.origin = https_origin(issuer)
-        self.opener = build_opener(ProxyHandler({}), NoRedirect(),
-                                   HTTPSHandler(context=ssl.create_default_context(cafile=ca)))
+        https_origin(issuer)
+        self.ca = ca
         self.lock, self.keys = Lock(), {}
         self.expires, self.last_refresh = 0.0, float("-inf")
 
-    def document(self, url):
-        if https_origin(url) != self.origin:
-            raise IdentityError("Issuer origin mismatch")
-        with self.opener.open(Request(url, headers={"Accept": "application/json"}), timeout=3) as response:
-            body = response.read(262145)
-            if response.status != 200 or len(body) > 262144:
-                raise IdentityError("Identity response rejected")
-        value = strict_json(body)
-        if not isinstance(value, dict):
-            raise IdentityError("Identity document rejected")
-        return value
-
-    def refresh(self):
+    def refresh(self, deadline):
         self.last_refresh = time.monotonic()
-        discovery = self.document(self.issuer + "/.well-known/openid-configuration")
-        if discovery.get("issuer") != self.issuer:
-            raise IdentityError("Issuer mismatch")
-        jwks = self.document(discovery["jwks_uri"]).get("keys")
+        remaining = deadline-time.monotonic()
+        if remaining <= 0:
+            raise IdentityError("Identity deadline expired")
+        # An inactivity socket timeout cannot stop slow headers/DNS/body trickles.
+        # A disposable process covers the entire exchange and is killed/reaped on
+        # timeout. No abandoned fetch threads or live secrets are inherited.
+        result = subprocess.run([sys.executable, "-I", "-m", "qascp.oidc_fetch", self.issuer, self.ca or ""],
+                                env={"PATH": os.defpath}, capture_output=True, timeout=remaining, check=False)
+        if result.returncode or len(result.stdout) > 1048576:
+            raise IdentityError("Identity fetch rejected")
+        jwks = strict_json(result.stdout).get("keys")
         if not isinstance(jwks, list) or not 1 <= len(jwks) <= 32:
             raise IdentityError("Key set rejected")
         keys = {}
@@ -104,13 +94,23 @@ class OIDC:
                     or not isinstance(claims.get("amr"), list) or "mfa" not in claims["amr"]):
                 raise IdentityError("Identity claims rejected")
             kid = header["kid"]
-            with self.lock:
-                now = time.monotonic()
-                if now >= self.expires or kid not in self.keys:
-                    if now - self.last_refresh < 5:
-                        raise IdentityError("Identity refresh limited")
-                    self.refresh()
-                key = self.keys.get(kid)
+            deadline = time.monotonic()+3
+            # Verified, unexpired cached keys do not wait behind a slow refresh.
+            key = self.keys.get(kid) if time.monotonic() < self.expires else None
+            if key is None:
+                if not self.lock.acquire(timeout=max(0, deadline-time.monotonic())):
+                    raise IdentityError("Identity coordination deadline")
+                try:
+                    now = time.monotonic()
+                    if now < self.expires and kid in self.keys:
+                        key = self.keys[kid]
+                    else:
+                        if now - self.last_refresh < 5:
+                            raise IdentityError("Identity refresh limited")
+                        self.refresh(deadline)
+                        key = self.keys.get(kid)
+                finally:
+                    self.lock.release()
             if key is None:
                 raise IdentityError("Unknown signing key")
             jwt.decode(token, key, algorithms=["RS256"], issuer=self.issuer,

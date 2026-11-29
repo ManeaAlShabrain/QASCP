@@ -81,11 +81,18 @@ class Issuer:
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.kid = "initial"
         self.outage = False
+        self.redirect = False
+        self.trickle = 0
         self.document_override = None
         owner = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if owner.redirect:
+                    self.send_response(302)
+                    self.send_header("Location", owner.url+"/redirect-target")
+                    self.end_headers()
+                    return
                 if owner.outage:
                     self.send_response(503)
                     self.end_headers()
@@ -105,7 +112,16 @@ class Issuer:
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                try:
+                    if owner.trickle:
+                        for byte in body:
+                            self.wfile.write(bytes([byte]))
+                            self.wfile.flush()
+                            time.sleep(owner.trickle)
+                    else:
+                        self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
+                    return None
 
             def log_message(self, *args):
                 return None
@@ -141,7 +157,9 @@ class Lab:
         self.name = "qascp-p2-" + uuid4().hex
         self.process = None
         self.dbport = port()
-        image = json.loads((ROOT/"docs/verification/p2-input-receipt.json").read_text())["postgres"]["image"]
+        image = (ROOT/".p2-image.id").read_text().strip()
+        if not re.fullmatch(r"sha256:[a-f0-9]{64}", image):
+            raise ValueError("Exact reviewed test image build required")
         admin_password, migrator_password = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         self.passwords = [secrets.token_urlsafe(32), secrets.token_urlsafe(32)]
         envfile = self.folder/"db.env"

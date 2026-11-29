@@ -39,6 +39,28 @@ def uuid_text(value):
     return value
 
 
+def tls_dsn(dsn):
+    """Same verified transit boundary for runtime and privileged operator paths."""
+    if not isinstance(dsn, str) or len(dsn) > 8192:
+        raise ValueError("Invalid database connection")
+    if any(name.startswith("PG") for name in os.environ):
+        raise ValueError("Ambient libpq configuration prohibited")
+    try:
+        fields = conninfo_to_dict(dsn)
+    except Exception:
+        raise ValueError("Invalid database connection") from None
+    allowed = {"host", "port", "dbname", "user", "password", "sslmode", "sslrootcert", "connect_timeout"}
+    if (set(fields) != allowed or fields["sslmode"] != "verify-full"
+            or fields["connect_timeout"] != "3" or not fields["password"]
+            or not re.fullmatch(r"[A-Za-z0-9_]{1,63}", fields["user"])
+            or not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", fields["host"])
+            or not fields["port"].isdigit() or not 1 <= int(fields["port"]) <= 65535
+            or not re.fullmatch(r"[A-Za-z0-9_]{1,63}", fields["dbname"])
+            or not Path(fields["sslrootcert"]).is_file()):
+        raise ValueError("Unsafe database configuration")
+    return fields
+
+
 @dataclass(frozen=True)
 class Settings:
     issuer: str
@@ -69,16 +91,8 @@ class Settings:
                 uuid_text(tenant)
                 if not isinstance(dsn, str) or len(dsn) > 8192:
                     raise ValueError("Invalid connection")
-                fields = conninfo_to_dict(dsn)
-                allowed = {"host", "port", "dbname", "user", "password", "sslmode", "sslrootcert", "connect_timeout"}
-                if (set(fields) != allowed or fields["sslmode"] != "verify-full"
-                        or fields["connect_timeout"] != "3" or not fields["password"]
-                        or not re.fullmatch(r"qascp_t_[a-f0-9]{32}", fields["user"])
-                        or fields["user"] != "qascp_t_" + tenant.replace("-", "")
-                        or not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", fields["host"])
-                        or not fields["port"].isdigit() or not 1 <= int(fields["port"]) <= 65535
-                        or not re.fullmatch(r"[A-Za-z0-9_]{1,63}", fields["dbname"])
-                        or not Path(fields["sslrootcert"]).is_file()):
+                fields = tls_dsn(dsn)
+                if fields["user"] != "qascp_t_" + tenant.replace("-", ""):
                     raise ValueError("Unsafe database configuration")
             ca = os.environ.get("QASCP_OIDC_CA_FILE")
             if ca and not Path(ca).is_file():

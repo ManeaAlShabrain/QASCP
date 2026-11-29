@@ -3,7 +3,9 @@
 Date2026-11-27. PhaseP2/V2-P2-01; P2-V01/02; PRD-01/08/10,
 GOV-001..004, SEC-001..005, ENG-001..003. Prior approval:
 [P1-EXIT-001](../governance/decisions/P1-EXIT-001-APPROVAL.md).
-Status: IMPLEMENTATION DECISION / CURRENT-INPUT DISCOVERY BEFORE INSTALLATION.
+Status2026-11-29: IMPLEMENTED CANDIDATE / CORRECTIVE VALIDATION IN PROGRESS.
+The initial input-discovery stage below is retained as provenance. See the
+[implementation and failure record](../verification/P2_TENANT_FOUNDATION.md).
 No package or P2 phase acceptance is claimed by preparing this ADR.
 
 ## Scope and interfaces
@@ -25,6 +27,11 @@ No public auto-doc/config/debug surface or synthetic runtime fallback is enabled
   human MFA claim and current server-owned membership/permission required.
   Bounded cached keys and rate-limited unknown-key refresh are explicit; key
   revocation lag is bounded by cache expiry, not falsely claimed instantaneous.
+  Only API access tokens with typ=at+jwt are accepted. A disposable, secret-free
+  process fetches discovery/JWKS under a total3s kill/reap deadline; a slow DNS,
+  header or body exchange cannot retain an abandoned fetch thread. Unexpired
+  cached-key verification does not wait behind refresh. Refresh coordination
+  also shares that deadline and remains rate limited.
 - Per-tenant nonowner/non-superuser/non-BYPASSRLS database login and bounded
   connection pool for the two-tenant lab. A SECURITY DEFINER metadata function
   derives the fixed tenant binding from SESSION_USER, has a fixed search path
@@ -85,6 +92,29 @@ duties require their own rights review and artifact inventory before that use.
 Local Windows has no docker/psql and direct PyPI egress failed with URLError.
 Supported hosted Linux validation will run the actual database/network tests;
 no local DB or dependency-enabled execution is fabricated.
+
+## Image correction decision2026-11-29
+
+Actual scan46205664650 rejected the initial official PostgreSQL image: libxml2
+2.13.9-r2 and the Go1.24.6 runtime embedded in gosu contain High/Critical
+findings. Do not suppress them or infer safety from release recency. Frozen
+[signed-package candidates](../verification/p2-image-patch-receipt.json) were
+downloaded without installation in46205937300, then reviewed: libxml2
+2.13.9-r5 and su-exec0.3-r0, both declared MIT. Primary licence text consulted
+at https://github.com/ncopa/su-exec/blob/master/LICENSE and
+https://github.com/GNOME/libxml2/blob/master/Copyright; retain upstream terms.
+
+Use an original minimal test-image recipe on the same pinned PostgreSQL base:
+verify exact APK hashes and repository signatures, update libxml2 and replace
+the obsolete gosu executable with the native UID/GID dropper. The existing
+entrypoint invokes its compatible gosu path through a symlink; no third-party
+application source is copied into QASCP. No root PostgreSQL process is allowed.
+Do not merely remove scan targets or bypass privilege dropping. Compare
+rebuilding gosu with a new Go toolchain (larger compiler/module supply chain)
+and accepting the old image (rejected; known mandatory blockers). The patched
+image ID must be identical in actual integration tests, scan and SBOM evidence.
+This is a disposable internal test dependency, not a customer release image.
+Actual retest/scan and separate reviewer disposition remain mandatory.
 
 ## Acceptance
 

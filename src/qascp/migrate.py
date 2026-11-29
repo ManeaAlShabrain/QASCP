@@ -5,9 +5,12 @@ from importlib.resources import files
 import os
 
 import psycopg
+from .config import tls_dsn
 
 
 def migrate(dsn):
+    if tls_dsn(dsn)["user"] != "qascp_migrator":
+        raise ValueError("Dedicated migrator identity required")
     migrations = sorted(files("qascp").joinpath("migrations").iterdir(), key=lambda p: p.name)
     with psycopg.connect(dsn, autocommit=True, prepare_threshold=None) as conn:
         with conn.transaction():

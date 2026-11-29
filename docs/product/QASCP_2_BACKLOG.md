@@ -1,4 +1,10 @@
-# QASCP 2.0 — Execution backlog
+# QASCP 2.0 - Execution backlog
+
+Current owner assignment2026-11-29: [P1-EXIT-001](../governance/decisions/P1-EXIT-001-APPROVAL.md)
+ratifies the nineteen internal accountability assignments in the active acceptance
+register. Earlier proposal/estimate text below is retained as planning history;
+it does not reopen the same approved assignments. Operational/customer/regulatory
+authority and package/phase acceptance remain separate.
 
 This is the canonical QASCP 2.0 backlog under the [document authority and supersession matrix](../architecture/QASCP_2_SUPERSESSION.md). It is the P1 planning authority. Its 19 packages are tracked in existing GitHub Issues #13–31; the [active acceptance register](P1_ACTIVE_ACCEPTANCE_REGISTER.md) separates implementation, verification, review, acceptance and phase status. Existing closed issue states do not approve these packages. Role assignments and estimates require owner review. Each row is one reviewable work package; acceptance and prerequisites remain binding when moved to GitHub. Earlier `B-P*` identifiers are historical/deprecated and map to the successors recorded in the matrix.
 

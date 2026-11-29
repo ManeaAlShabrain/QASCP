@@ -74,6 +74,8 @@ jobs:
           .venv-p2/bin/python -m pip install --isolated --no-deps --no-index .p2-dist/*.whl
           .venv-p2/bin/python -m pip check
           .venv-p2/bin/python scripts/verify_p2_inputs.py
+      - name: Build reviewed patched PostgreSQL test image
+        run: python3 scripts/prepare_p2_image.py
       - name: Test installed HTTPS service with real OIDC and PostgreSQL
         run: .venv-p2/bin/python -m unittest discover -s integration_tests -v
       - name: Install digest-verified official scanner
@@ -85,7 +87,7 @@ jobs:
           "$RUNNER_TEMP/qascp-trivy/trivy" --version
       - name: Scan Python SBOM and PostgreSQL image
         run: |
-          IMAGE=$(python3 -c 'import json; print(json.load(open("docs/verification/p2-input-receipt.json"))["postgres"]["image"])')
+          IMAGE=$(cat .p2-image.id)
           "$RUNNER_TEMP/qascp-trivy/trivy" sbom --format json --output .p2-python-scan.json .p2-inputs.cdx.json
           "$RUNNER_TEMP/qascp-trivy/trivy" image --format json --output .p2-image-scan.json "$IMAGE"
           "$RUNNER_TEMP/qascp-trivy/trivy" image --format cyclonedx --output .p2-image.cdx.json "$IMAGE"
@@ -104,6 +106,7 @@ jobs:
             .p2-image.cdx.json
             .p2-python-scan.json
             .p2-image-scan.json
+            .p2-image.id
 
   gate:
     name: QASCP Foundation Gate
