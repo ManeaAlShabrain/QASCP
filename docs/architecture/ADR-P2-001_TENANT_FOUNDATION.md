@@ -128,6 +128,29 @@ https://github.com/openssl/openssl/blob/openssl-3.5.9/LICENSE.txt.
 This resolves avoidable dependencies rather than requesting an unneeded risk
 deferral; actual final scan results remain required and separately reviewed.
 
+## Operator audit correction - SA-03
+
+Separate review at5ae40bf confirmed a mandatory omission despite successful CI:
+bootstrap/provisioning change access control and therefore need actual audit now.
+Bootstrap writes a restricted noncustomer ledger in the same transaction as role/
+grant creation. Provisioning writes a FORCE-RLS tenant operator audit in the same
+transaction as role, binding, profile and initial membership. Required audit failure
+rolls everything back. Success returns only committed event/correlation identifiers.
+Tenant runtime roles receive no operator/boot ledger grants. The former follows
+the frozen audit-event1.0 shape; the latter has separate bootstrap0.1 scope because
+no tenant exists yet. Actor=db:SESSION_USER/actor_type=workload records the actual
+authenticated technical principal, not an invented human or owner approval.
+
+Distinguish the metadata-only NOLOGIN lookup principal from the offline DBA
+initialization trust root. A DBA can bypass RLS/change schema, tenant rows and
+audit; it is never claimed isolated or incapable of tampering. Those credentials
+remain outside the HTTP runtime. Runtime/definer isolation is enforced and tested;
+initialization is a privileged synthetic-only operator boundary. Any externally
+deployed management/metadata service needs separate capability separation,
+human/operator authority, audit custody and review; this package grants none.
+Append-only runtime permissions are not cryptographic protection against DBA
+compromise. Do not silently reuse this initialization path as a customer service.
+
 ## Acceptance
 
 Verify real signed-token/discovery/TLS allow/deny cases; live HTTP/ASGI entry

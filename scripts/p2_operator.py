@@ -6,12 +6,21 @@ No migration/provisioning operation is reachable through the HTTP application.
 
 import os
 from pathlib import Path
-from uuid import UUID
+from uuid import uuid4
 
 import psycopg
 from psycopg import sql
 
 from qascp.config import https_origin, strict_json, tls_dsn, uuid_text
+
+
+def append_bootstrap_event(conn, event_id, correlation):
+    return conn.execute("INSERT INTO public.qascp_bootstrap_audit "
+                        "(schema_version,event_id,actor_id,actor_type,authorization_version,action,scope,"
+                        "resource_type,resource_id,outcome,correlation_id) "
+                        "VALUES ('0.1',%s,'db:'||session_user,'workload','operator-policy-0.1','platform.bootstrap',"
+                        "'noncustomer-bootstrap','database',current_database(),'succeeded',%s) "
+                        "RETURNING event_id::text,correlation_id::text", (event_id, correlation)).fetchone()
 
 
 def bootstrap(admin_dsn, migrator_password):
@@ -28,6 +37,16 @@ def bootstrap(admin_dsn, migrator_password):
         conn.execute(sql.SQL("GRANT CONNECT, CREATE ON DATABASE {} TO qascp_migrator").format(sql.Identifier(database)))
         conn.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
         conn.execute("GRANT USAGE, CREATE ON SCHEMA public TO qascp_migrator")
+        conn.execute("CREATE TABLE public.qascp_bootstrap_audit (schema_version text NOT NULL CHECK(schema_version='0.1'),"
+                     "event_id uuid PRIMARY KEY, actor_id text NOT NULL, actor_type text NOT NULL CHECK(actor_type='workload'),"
+                     "authorization_version text NOT NULL, action text NOT NULL CHECK(action='platform.bootstrap'),"
+                     "scope text NOT NULL CHECK(scope='noncustomer-bootstrap'), resource_type text NOT NULL CHECK(resource_type='database'),"
+                     "resource_id text NOT NULL, outcome text NOT NULL CHECK(outcome='succeeded'),"
+                     "occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(), correlation_id uuid NOT NULL)")
+        conn.execute("ALTER TABLE public.qascp_bootstrap_audit OWNER TO qascp_metadata")
+        conn.execute("REVOKE ALL ON public.qascp_bootstrap_audit FROM PUBLIC")
+        receipt = append_bootstrap_event(conn, str(uuid4()), str(uuid4()))
+    return {"event_id": receipt[0], "correlation_id": receipt[1], "scope": "noncustomer-bootstrap"}
 
 
 def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor):
@@ -53,6 +72,13 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
                      (tenant, actor, issuer, subject))
+        event, correlation = str(uuid4()), str(uuid4())
+        receipt = conn.execute("INSERT INTO qascp.operator_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
+                               "authorization_version,action,resource_type,resource_id,outcome,correlation_id) "
+                               "VALUES (%s,%s,'1.0','db:'||session_user,'workload','operator-policy-0.1',"
+                               "'tenant.provision','tenant',%s,'succeeded',%s) RETURNING audit_event_id::text,correlation_id::text",
+                               (tenant, event, tenant, correlation)).fetchone()
+    return {"event_id": receipt[0], "correlation_id": receipt[1], "tenant_id": tenant}
 
 
 def main():
@@ -63,14 +89,15 @@ def main():
             raise ValueError("Invalid operator file")
         value = strict_json(path.read_bytes())
         if sys.argv[1:] == ["bootstrap"]:
-            bootstrap(value["admin_dsn"], value["migrator_password"])
+            receipt = bootstrap(value["admin_dsn"], value["migrator_password"])
         elif sys.argv[1:] == ["provision"]:
-            provision(value["admin_dsn"], **value["tenant"])
+            receipt = provision(value["admin_dsn"], **value["tenant"])
         else:
             raise ValueError("Choose bootstrap or provision")
     except Exception:
         raise SystemExit("Operator action failed; inspect through restricted operator channel") from None
-    print("QASCP operator action committed")
+    import json
+    print("QASCP_OPERATOR_RECEIPT="+json.dumps(receipt, sort_keys=True))
 
 
 if __name__ == "__main__":

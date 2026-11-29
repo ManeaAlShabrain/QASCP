@@ -38,6 +38,7 @@ REQUIRED_FILES = (
     "docs/verification/p2-input-receipt.json",
     "docs/verification/p2-image-patch-receipt.json",
     "contracts/p2/foundation-openapi-0.1.json",
+    "contracts/p2/bootstrap-audit-0.1.schema.json",
     "pyproject.toml",
     "requirements-p2-runtime-linux-cp314.lock",
     "requirements-p2-build-linux-cp314.lock",

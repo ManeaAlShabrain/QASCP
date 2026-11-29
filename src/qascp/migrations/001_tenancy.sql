@@ -89,3 +89,30 @@ AS 'SELECT m.actor_id, m.actor_type, m.active, m.authorization_version, m.permis
     FROM qascp.membership m WHERE m.tenant_id=p_tenant AND m.issuer=p_issuer AND m.subject=p_subject FOR SHARE';
 ALTER FUNCTION qascp.lock_membership(uuid,text,text) OWNER TO qascp_owner;
 REVOKE ALL ON FUNCTION qascp.lock_membership(uuid,text,text) FROM PUBLIC;
+
+-- Privileged initialization is a distinct audited control-plane path. Runtime
+-- has no grants on this table; the metadata definer has no tenant-table grants.
+CREATE TABLE qascp.operator_audit (
+    tenant_id uuid NOT NULL REFERENCES qascp.tenant_profile(tenant_id),
+    audit_event_id uuid NOT NULL,
+    schema_version text NOT NULL CHECK(schema_version='1.0'),
+    actor_id text NOT NULL CHECK(length(actor_id) BETWEEN 1 AND 256),
+    actor_type text NOT NULL CHECK(actor_type='workload'),
+    authorization_version text NOT NULL CHECK(authorization_version='operator-policy-0.1'),
+    action text NOT NULL CHECK(action='tenant.provision'),
+    resource_type text NOT NULL CHECK(resource_type='tenant'),
+    resource_id uuid NOT NULL CHECK(resource_id=tenant_id),
+    outcome text NOT NULL CHECK(outcome='succeeded'),
+    occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    correlation_id uuid NOT NULL,
+    PRIMARY KEY(tenant_id,audit_event_id)
+);
+ALTER TABLE qascp.operator_audit OWNER TO qascp_owner;
+ALTER TABLE qascp.operator_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qascp.operator_audit FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_boundary ON qascp.operator_audit
+USING (tenant_id=qascp_meta.bound_tenant()
+       AND tenant_id=NULLIF(current_setting('qascp.tenant_id',true),'')::uuid)
+WITH CHECK (tenant_id=qascp_meta.bound_tenant()
+       AND tenant_id=NULLIF(current_setting('qascp.tenant_id',true),'')::uuid);
+REVOKE ALL ON qascp.operator_audit FROM PUBLIC;

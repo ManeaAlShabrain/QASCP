@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import secrets
+import sys
 import time
 import unittest
 from unittest.mock import patch
@@ -26,7 +28,7 @@ from qascp.config import Settings
 from qascp.database import Tenancy
 from qascp.identity import IdentityError, OIDC
 from qascp.migrate import migrate
-from support import ACTOR, Lab, ROOT, TENANTS
+from support import ACTOR, Lab, ROOT, TENANTS, database_container, port
 
 
 class TenantFoundation(unittest.TestCase):
@@ -127,6 +129,12 @@ class TenantFoundation(unittest.TestCase):
                           "SET ROLE qascp_t_"+TENANTS[1].replace("-", ""), "SET SESSION AUTHORIZATION postgres",
                           "CREATE TEMP TABLE role_tenant(x int)", "CREATE TABLE public.unauthorized(x int)",
                           "SELECT * FROM qascp_meta.role_tenant", "SELECT * FROM qascp.access_audit",
+                          "SELECT * FROM qascp.operator_audit", "DELETE FROM qascp.operator_audit",
+                          "UPDATE qascp.operator_audit SET outcome='succeeded'", "TRUNCATE qascp.operator_audit",
+                          "INSERT INTO qascp.operator_audit DEFAULT VALUES",
+                          "SELECT * FROM public.qascp_bootstrap_audit", "DELETE FROM public.qascp_bootstrap_audit",
+                          "INSERT INTO public.qascp_bootstrap_audit DEFAULT VALUES",
+                          "UPDATE public.qascp_bootstrap_audit SET outcome='succeeded'", "TRUNCATE public.qascp_bootstrap_audit",
                           "UPDATE qascp.membership SET active=true", "DELETE FROM qascp.access_audit",
                           "TRUNCATE qascp.access_audit", "ALTER TABLE qascp.membership DISABLE ROW LEVEL SECURITY",
                           "CREATE ROLE unauthorized"]
@@ -394,6 +402,91 @@ class TenantFoundation(unittest.TestCase):
         finally:
             with psycopg.connect(self.lab.admin, autocommit=True) as conn:
                 conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+
+    def test_20_bootstrap_and_provisioning_audits_are_attributable_and_contract_valid(self):
+        events = self.admin("SELECT to_jsonb(e) FROM qascp.operator_audit e ORDER BY tenant_id")
+        schema = json.loads((ROOT/"contracts/qascp-2/audit-event.schema.json").read_text())
+        self.assertEqual(len(events), 2)
+        for index, (event,) in enumerate(events):
+            jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(event)
+            self.assertEqual(event["tenant_id"], TENANTS[index])
+            self.assertEqual(event["actor_id"], "db:postgres")
+            self.assertEqual(event["actor_type"], "workload")
+            self.assertEqual(event["action"], "tenant.provision")
+            self.assertEqual(event["outcome"], "succeeded")
+        boot = self.admin("SELECT to_jsonb(e) FROM public.qascp_bootstrap_audit e")[0][0]
+        schema = json.loads((ROOT/"contracts/p2/bootstrap-audit-0.1.schema.json").read_text())
+        jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(boot)
+        self.assertEqual(boot["event_id"], self.lab.bootstrap_receipt["event_id"])
+        self.assertEqual(boot["correlation_id"], self.lab.bootstrap_receipt["correlation_id"])
+
+    def test_21_provisioning_audit_failure_rolls_back_role_binding_profile_and_membership(self):
+        tenant = str(uuid4())
+        role = "qascp_t_"+tenant.replace("-", "")
+        self.admin(sql.SQL("ALTER TABLE qascp.operator_audit ADD CONSTRAINT test_audit_unavailable CHECK(tenant_id <> {}) NOT VALID").format(sql.Literal(tenant)))
+        try:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                self.lab.operator.provision(self.lab.admin, tenant, secrets.token_urlsafe(32), "Synthetic failed provision",
+                                            self.lab.issuer.url, "synthetic-failed", str(uuid4()))
+            path = self.lab.folder/"operator-provision-negative.json"
+            payload = {"admin_dsn": self.lab.admin, "tenant": {"tenant": tenant, "password": secrets.token_urlsafe(32),
+                       "display_name": "Synthetic failed CLI provision", "issuer": self.lab.issuer.url,
+                       "subject": "synthetic-failed", "actor": str(uuid4())}}
+            path.write_text(json.dumps(payload))
+            path.chmod(0o600)
+            result = subprocess.run([sys.executable, "-I", str(ROOT/"scripts/p2_operator.py"), "provision"],
+                                    env={**os.environ, "QASCP_OPERATOR_FILE": str(path)}, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("QASCP_OPERATOR_RECEIPT=", result.stdout)
+            self.assertNotIn(payload["tenant"]["password"], result.stdout+result.stderr)
+            self.assertEqual(self.admin("SELECT count(*) FROM pg_roles WHERE rolname=%s", (role,))[0][0], 0)
+            self.assertEqual(self.admin("SELECT count(*) FROM qascp_meta.role_tenant WHERE tenant_id=%s", (tenant,))[0][0], 0)
+            for table in ("tenant_profile", "membership", "operator_audit"):
+                self.assertEqual(self.admin(sql.SQL("SELECT count(*) FROM qascp.{} WHERE tenant_id=%s").format(sql.Identifier(table)), (tenant,))[0][0], 0)
+        finally:
+            self.admin("ALTER TABLE qascp.operator_audit DROP CONSTRAINT test_audit_unavailable")
+
+    def test_22_bootstrap_audit_failure_rolls_back_roles_and_ledger_then_recovers(self):
+        name = "qascp-bootstrap-"+uuid4().hex
+        password = secrets.token_urlsafe(32)
+        dbport = port()
+        image = (ROOT/".p2-image.id").read_text().strip()
+        dsn = make_conninfo(self.lab.admin, port=str(dbport), password=password)
+        try:
+            database_container(self.lab.folder, name, dbport, image, password)
+            for attempt in range(80):
+                try:
+                    with psycopg.connect(dsn):
+                        break
+                except psycopg.OperationalError:
+                    if attempt == 79:
+                        raise RuntimeError("Isolated bootstrap database did not start") from None
+                    time.sleep(0.25)
+            original = self.lab.operator.append_bootstrap_event
+
+            def unavailable_audit(conn, event_id, correlation):
+                # Test-only real storage constraint failure at the audit write.
+                conn.execute("ALTER TABLE public.qascp_bootstrap_audit ADD CONSTRAINT test_storage_unavailable CHECK(false)")
+                return original(conn, event_id, correlation)
+
+            with patch.object(self.lab.operator, "append_bootstrap_event", unavailable_audit):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    self.lab.operator.bootstrap(dsn, secrets.token_urlsafe(32))
+            with psycopg.connect(dsn) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) FROM pg_roles WHERE rolname IN ('qascp_owner','qascp_metadata','qascp_migrator')").fetchone()[0], 0)
+                self.assertIsNone(conn.execute("SELECT to_regclass('public.qascp_bootstrap_audit')").fetchone()[0])
+            path = self.lab.folder/"operator-bootstrap-positive.json"
+            payload = {"admin_dsn": dsn, "migrator_password": secrets.token_urlsafe(32)}
+            path.write_text(json.dumps(payload))
+            path.chmod(0o600)
+            result = subprocess.run([sys.executable, "-I", str(ROOT/"scripts/p2_operator.py"), "bootstrap"],
+                                    env={**os.environ, "QASCP_OPERATOR_FILE": str(path)}, capture_output=True, text=True, timeout=10, check=True)
+            self.assertNotIn(payload["migrator_password"], result.stdout+result.stderr)
+            receipt = json.loads(result.stdout.strip().split("QASCP_OPERATOR_RECEIPT=")[1])
+            with psycopg.connect(dsn) as conn:
+                self.assertEqual(conn.execute("SELECT event_id::text FROM public.qascp_bootstrap_audit").fetchone()[0], receipt["event_id"])
+        finally:
+            subprocess.run(["docker", "rm", "--force", name], check=False, capture_output=True, timeout=20)
 
     def test_99_liveness_and_invalid_auth_work_during_database_outage(self):
         subprocess.run(["docker", "pause", self.lab.name], check=True, capture_output=True, timeout=10)

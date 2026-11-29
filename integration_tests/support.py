@@ -76,6 +76,17 @@ def material(folder):
     (folder/"server.key").chmod(0o600)
 
 
+def database_container(folder, name, dbport, image, admin_password):
+    envfile = folder/(name+".env")
+    envfile.write_text("POSTGRES_PASSWORD="+admin_password+"\nPOSTGRES_DB=qascp_test\nPOSTGRES_INITDB_ARGS=--auth-host=scram-sha-256\n")
+    envfile.chmod(0o600)
+    command = ["docker", "run", "--detach", "--name", name, "--env-file", str(envfile),
+               "--publish", "127.0.0.1:"+str(dbport)+":5432", "--mount",
+               "type=bind,src="+str(folder)+",dst=/qascp-test-tls,readonly", image,
+               "sh", "-c", "cp /qascp-test-tls/server.crt /tmp/server.crt && cp /qascp-test-tls/server.key /tmp/server.key && chown postgres:postgres /tmp/server.* && chmod 600 /tmp/server.key && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key -c log_statement=none -c log_min_error_statement=panic"]
+    subprocess.run(command, check=True, capture_output=True, timeout=180)
+
+
 class Issuer:
     def __init__(self, folder):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -162,15 +173,8 @@ class Lab:
             raise ValueError("Exact reviewed test image build required")
         admin_password, migrator_password = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         self.passwords = [secrets.token_urlsafe(32), secrets.token_urlsafe(32)]
-        envfile = self.folder/"db.env"
-        envfile.write_text("POSTGRES_PASSWORD="+admin_password+"\nPOSTGRES_DB=qascp_test\nPOSTGRES_INITDB_ARGS=--auth-host=scram-sha-256\n")
-        envfile.chmod(0o600)
         # Key is copied from a read-only mount by root, then restricted to postgres.
-        command = ["docker", "run", "--detach", "--name", self.name, "--env-file", str(envfile),
-                   "--publish", "127.0.0.1:"+str(self.dbport)+":5432", "--mount",
-                   "type=bind,src="+str(self.folder)+",dst=/qascp-test-tls,readonly", image,
-                   "sh", "-c", "cp /qascp-test-tls/server.crt /tmp/server.crt && cp /qascp-test-tls/server.key /tmp/server.key && chown postgres:postgres /tmp/server.* && chmod 600 /tmp/server.key && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key -c log_statement=none -c log_min_error_statement=panic"]
-        subprocess.run(command, check=True, capture_output=True, timeout=180)
+        database_container(self.folder, self.name, self.dbport, image, admin_password)
         self.admin = self.dsn("postgres", admin_password)
         self.migrator = self.dsn("qascp_migrator", migrator_password)
         for attempt in range(80):
@@ -184,7 +188,8 @@ class Lab:
         spec = importlib.util.spec_from_file_location("p2_operator", ROOT/"scripts/p2_operator.py")
         operator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(operator)
-        operator.bootstrap(self.admin, migrator_password)
+        self.operator = operator
+        self.bootstrap_receipt = operator.bootstrap(self.admin, migrator_password)
         migrate(self.migrator)
         self.connections = {}
         for index, tenant in enumerate(TENANTS):

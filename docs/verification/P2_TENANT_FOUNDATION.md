@@ -136,6 +136,18 @@ file with `admin_dsn` and a `tenant` object containing canonical `tenant`, rando
 `password`, `display_name`, exact `issuer`, `subject` and canonical `actor`.
 It atomically creates a new role, immutable tenant binding, profile and initial
 human membership. Existing/conflicting identities fail; no runtime seed path.
+The same transaction appends a restricted tenant operator audit, validated against
+audit-event1.0. Bootstrap role/grant creation similarly commits an attributable
+noncustomer ledger event under bootstrap-audit0.1. Any required audit write failure
+rolls back the roles/grants and related data. CLI success emits only committed
+event/correlation IDs (and tenant ID for provisioning), never credentials.
+Database SESSION_USER is recorded as a workload/technical principal; it does not
+identify the human operator or fabricate that person's approval. Runtime roles
+cannot read/insert/update/delete/truncate either operator ledger. The offline DBA
+is an explicit privileged initialization trust root, can bypass RLS/tamper with
+storage and is never described as the metadata-only lookup role. Keep its secrets
+outside the service. Customer management services need later capability separation
+and independent human/operational approval before that different scope.
 The privileged operator must validate authorized owner identity/MFA issuer profile
 before provisioning. No sample credentials or automatic admin membership exist.
 
@@ -179,6 +191,18 @@ test image. The licence is retained alongside the other notices. Current-source
 retest/scan and separate review remain required. See the exact
 [preserved iteration history](evidence/p2-validation-history-2026-11-29.json).
 
+Separate review at5ae40bf identified SA-03/HIGH after its117+20/zero-reported-scan
+success: delivered bootstrap/provisioning access-control changes lacked required
+atomic audit evidence. Full historical specialist reports are retained in PR50
+comments7248315488/7248316098/7248316628/7248317206 with original byte/hash envelopes.
+The implementer added both ledgers and tests20..22: actual event/contract/actor
+verification, real provisioning-audit constraint failure with complete role/binding/
+profile/membership rollback, and an isolated PostgreSQL cluster proving bootstrap
+audit failure rolls back roles and ledger, then recovers successfully. These are
+test-only injected storage-constraint failures, not claimed physical disk outages.
+SA-03 remains READY FOR RE-REVIEW until a separate reviewer verifies the new
+fixed-source execution. Passing earlier tests never overrides a new mandatory gap.
+
 LocalWindows3.14.4 check history: foundation and two new discovery regressions
 passed; full unittest discovery52entries/46passed/6errors/0skips, with missing
 jsonschema/OpenAPI imports and WinError1314symlink privilege. No local Linux,
@@ -196,3 +220,9 @@ distinguishes current tests, inherited decisions and later mandatory evidence.
 خارج الحزمة المثبتة. صلاحية DDL منفصلة عن حسابات التشغيل. لا يثبت التخزين الإلحاقي
 وحده صحة الإسناد عند سرقة بيانات دخول المؤسسة. قبول هذه الحزمة وخروج P2 وموافقة
 الإنتاج والجهة التنظيمية قرارات مستقلة؛ ولا يُدعى نجاح أي اختبار قبل تنفيذه.
+
+وتُسجّل تهيئة قاعدة البيانات وإنشاء المؤسسة وعضويتها الأولى ضمن المعاملات
+نفسها، مع معرّف حدث وترابط بعد الالتزام. فشل التدقيق يمنع اكتمال التغيير.
+تُسجّل هوية دخول قاعدة البيانات بوصفها هوية تقنية، ولا تُختلق هوية بشرية أو
+موافقة للمالك. حساب DBA جذر ثقة مميز خارج الخدمة؛ يمكنه تجاوز سياسات الصفوف
+وتغيير البيانات والسجلات، ولا يُدعى أنه حساب البيانات الوصفية محدود الصلاحيات.
