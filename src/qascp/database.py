@@ -2,11 +2,28 @@
 
 from uuid import uuid4
 
+from psycopg import Connection
 from psycopg_pool import ConnectionPool
 
 
 class AccessDenied(Exception):
     """No currently authorized human membership."""
+
+
+class BoundedConnection(Connection):
+    """Bound socket waits even when the server cannot enforce statement_timeout.
+
+    Psycopg3.3.9's public wait timeout is deliberately pinned/tested. Discard a
+    failed protocol connection; never put uncertain transaction state in a pool.
+    A lost commit response is indeterminate and cannot produce HTTP success.
+    """
+
+    def wait(self, gen, interval=0.1, timeout=None):
+        try:
+            return super().wait(gen, interval=interval, timeout=min(timeout or 3, 3))
+        except Exception:
+            self.close()
+            raise
 
 
 def reset_connection(conn):
@@ -30,7 +47,7 @@ def configure_connection(conn, tenant):
 
 class Tenancy:
     def __init__(self, connections):
-        self.pools = {tenant: ConnectionPool(dsn, min_size=0, max_size=4, max_waiting=32,
+        self.pools = {tenant: ConnectionPool(dsn, connection_class=BoundedConnection, min_size=0, max_size=4, max_waiting=32,
                       timeout=3, open=False, kwargs={"autocommit": True, "prepare_threshold": None},
                       configure=lambda c, t=tenant: configure_connection(c, t), reset=reset_connection,
                       reconnect_timeout=3, name="qascp-tenant") for tenant, dsn in connections.items()}
