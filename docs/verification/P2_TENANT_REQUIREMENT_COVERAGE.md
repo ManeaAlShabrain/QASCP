@@ -17,7 +17,7 @@ P1source4ece34ef and actual P1-EXIT-001 remain inherited decisions, not P2 tests
 | QASCP-SEC-002 | Real PostgreSQL roles/FORCE RLS/composite FK/joins/pool reuse/metadata separation tests05..10/17/19/99. |
 | QASCP-SEC-003 | Current profile/audit tenant scope and no-store; search, queues, graph, exports and AI retrieval remain later surfaces. |
 | QASCP-SEC-004 | MFA/API purpose, current membership, least privilege, private configuration, synthetic fixtures, strict TLS and negative tests; full secret rotation, access-review/retention/recovery acceptance remains future work. |
-| QASCP-SEC-005 | Persisted access audit01/06/09 and attributable atomic bootstrap/provision ledgers20..22, actual audit-constraint failure rollback and runtime-denial tests; custody/retention/outbox remain later, no DBA-compromise/nonrepudiation claim. |
+| QASCP-SEC-005 | Access audit01/06/09, atomic bootstrap/provision20..22 and migration/no-op23/24 attributable ledgers, actual audit-constraint rollback/recovery and runtime-denial tests; custody/retention/outbox remain later, no privileged-actor nonrepudiation claim. |
 | QASCP-AI-001 | Continuing no-production-credentials/execution restriction. No AI executor delivered; P4/P5 tests remain mandatory. |
 | QASCP-AI-002 | No model/retrieval implementation; P4 evaluation and permission/abstention evidence remain. |
 | QASCP-ENG-001 | Complete supported wheel/entry/config/failure paths, separate code review and installed-artifact tests; no missing-domain stub claim. |

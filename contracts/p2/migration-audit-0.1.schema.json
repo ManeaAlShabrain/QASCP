@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qascp:foundation:migration-audit:0.1",
+  "title": "Noncustomer schema migration security audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "audit_event_id",
+    "actor_id",
+    "actor_type",
+    "authorization_version",
+    "action",
+    "scope",
+    "resource_type",
+    "resource_id",
+    "outcome",
+    "occurred_at",
+    "correlation_id",
+    "payload_digest",
+    "applied_versions",
+    "verified_versions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "audit_event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actor_id": {
+      "const": "db:qascp_migrator"
+    },
+    "actor_type": {
+      "const": "workload"
+    },
+    "authorization_version": {
+      "const": "migration-policy-0.1"
+    },
+    "action": {
+      "const": "schema.migrate"
+    },
+    "scope": {
+      "const": "noncustomer-migration"
+    },
+    "resource_type": {
+      "const": "schema"
+    },
+    "resource_id": {
+      "const": "qascp"
+    },
+    "outcome": {
+      "const": "succeeded"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "applied_versions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{3}_[A-Za-z0-9._-]+\\.sql$"
+      }
+    },
+    "verified_versions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{3}_[A-Za-z0-9._-]+\\.sql$"
+      }
+    }
+  }
+}

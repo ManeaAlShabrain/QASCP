@@ -135,6 +135,9 @@ class TenantFoundation(unittest.TestCase):
                           "SELECT * FROM public.qascp_bootstrap_audit", "DELETE FROM public.qascp_bootstrap_audit",
                           "INSERT INTO public.qascp_bootstrap_audit DEFAULT VALUES",
                           "UPDATE public.qascp_bootstrap_audit SET outcome='succeeded'", "TRUNCATE public.qascp_bootstrap_audit",
+                          "SELECT * FROM public.qascp_migration_audit", "INSERT INTO public.qascp_migration_audit DEFAULT VALUES",
+                          "UPDATE public.qascp_migration_audit SET outcome='succeeded'", "DELETE FROM public.qascp_migration_audit",
+                          "TRUNCATE public.qascp_migration_audit", "SELECT * FROM public.qascp_migrations",
                           "UPDATE qascp.membership SET active=true", "DELETE FROM qascp.access_audit",
                           "TRUNCATE qascp.access_audit", "ALTER TABLE qascp.membership DISABLE ROW LEVEL SECURITY",
                           "CREATE ROLE unauthorized"]
@@ -399,6 +402,7 @@ class TenantFoundation(unittest.TestCase):
             with psycopg.connect(admin) as conn:
                 self.assertIsNone(conn.execute("SELECT to_regnamespace('qascp')").fetchone()[0])
                 self.assertIsNone(conn.execute("SELECT to_regclass('public.qascp_migrations')").fetchone()[0])
+                self.assertIsNone(conn.execute("SELECT to_regclass('public.qascp_migration_audit')").fetchone()[0])
         finally:
             with psycopg.connect(self.lab.admin, autocommit=True) as conn:
                 conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
@@ -487,6 +491,50 @@ class TenantFoundation(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT event_id::text FROM public.qascp_bootstrap_audit").fetchone()[0], receipt["event_id"])
         finally:
             subprocess.run(["docker", "rm", "--force", name], check=False, capture_output=True, timeout=20)
+
+    def test_23_migration_and_noop_cli_are_attributable_audited_without_rewriting_version_event(self):
+        original = self.admin("SELECT audit_event_id::text FROM public.qascp_migrations WHERE version='001_tenancy.sql'")[0][0]
+        result = subprocess.run([sys.executable, "-I", "-c", "from qascp.migrate import main; main()"],
+                                env={**os.environ, "QASCP_MIGRATION_DSN": self.lab.migrator}, capture_output=True, text=True, timeout=10, check=True)
+        self.assertNotIn(self.lab.migrator, result.stdout+result.stderr)
+        receipt = json.loads(result.stdout.strip().split("QASCP_MIGRATION_RECEIPT=")[1])
+        self.assertEqual(receipt["applied_versions"], [])
+        self.assertEqual(receipt["verified_versions"], ["001_tenancy.sql"])
+        self.assertEqual(original, self.admin("SELECT audit_event_id::text FROM public.qascp_migrations WHERE version='001_tenancy.sql'")[0][0])
+        events = self.admin("SELECT to_jsonb(e) FROM public.qascp_migration_audit e ORDER BY occurred_at")
+        schema = json.loads((ROOT/"contracts/p2/migration-audit-0.1.schema.json").read_text())
+        self.assertGreaterEqual(len(events), 2)
+        for (event,) in events:
+            jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(event)
+            self.assertEqual(event["actor_id"], "db:qascp_migrator")
+        self.assertEqual(events[-1][0]["audit_event_id"], receipt["audit_event_id"])
+        self.assertEqual(events[-1][0]["payload_digest"], receipt["payload_digest"])
+
+    def test_24_migration_audit_failure_rolls_back_security_ddl_and_version_then_recovers(self):
+        import tempfile
+        count = self.admin("SELECT count(*) FROM public.qascp_migration_audit")[0][0]
+        self.admin("ALTER TABLE public.qascp_migration_audit ADD CONSTRAINT test_migration_audit_unavailable CHECK(action <> 'schema.migrate') NOT VALID")
+        class Resources:
+            def __init__(self, folder):
+                self.folder = folder
+
+            def joinpath(self, name):
+                return self.folder
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                original = files("qascp").joinpath("migrations/001_tenancy.sql").read_bytes()
+                (Path(folder)/"001_tenancy.sql").write_bytes(original)
+                (Path(folder)/"002_audit_fault_probe.sql").write_text("CREATE TABLE public.qascp_migration_probe(value integer); REVOKE ALL ON public.qascp_migration_probe FROM PUBLIC;")
+                with patch("qascp.migrate.files", return_value=Resources(Path(folder))):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        migrate(self.lab.migrator)
+            self.assertIsNone(self.admin("SELECT to_regclass('public.qascp_migration_probe')")[0][0])
+            self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migrations WHERE version='002_audit_fault_probe.sql'")[0][0], 0)
+            self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migration_audit")[0][0], count)
+        finally:
+            self.admin("ALTER TABLE public.qascp_migration_audit DROP CONSTRAINT test_migration_audit_unavailable")
+        receipt = migrate(self.lab.migrator)
+        self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migration_audit WHERE audit_event_id=%s", (receipt["audit_event_id"],))[0][0], 1)
 
     def test_99_liveness_and_invalid_auth_work_during_database_outage(self):
         subprocess.run(["docker", "pause", self.lab.name], check=True, capture_output=True, timeout=10)

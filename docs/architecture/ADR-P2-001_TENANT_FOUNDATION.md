@@ -151,6 +151,21 @@ human/operator authority, audit custody and review; this package grants none.
 Append-only runtime permissions are not cryptographic protection against DBA
 compromise. Do not silently reuse this initialization path as a customer service.
 
+The same SEC-005 rule applies to the actual migrator, not only bootstrap and
+provisioning. Separate final verification atc93a4c found the old version/hash/time
+ledger insufficient for attribution. Every migrate invocation, including
+idempotent verification/privilege enforcement, now appends a restricted
+noncustomer migration0.1 event with the authenticated db:qascp_migrator/workload,
+policy version, action/resource/scope/outcome, time/event/correlation, canonical
+manifest digest and applied/verified versions. Version rows reference the event
+through a deferred FK. DDL, version rows and required audit commit together;
+CLI receipt is emitted only after commit. Runtime cannot access either ledger.
+Privileged DDL authority can alter them and remains a trust-root limitation.
+Tests23/24 verify actual CLI/no-op attribution and retained original version-event
+links, and inject a real audit constraint fault during a new synthetic migration:
+DDL/version/audit all roll back, then normal verification recovers. No future
+customer-schema upgrade acceptance is inferred from that fault fixture.
+
 ## Acceptance
 
 Verify real signed-token/discovery/TLS allow/deny cases; live HTTP/ASGI entry

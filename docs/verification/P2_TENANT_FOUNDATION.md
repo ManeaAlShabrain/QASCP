@@ -203,6 +203,19 @@ test-only injected storage-constraint failures, not claimed physical disk outage
 SA-03 remains READY FOR RE-REVIEW until a separate reviewer verifies the new
 fixed-source execution. Passing earlier tests never overrides a new mandatory gap.
 
+Atc93a4c,117+23checks and both reported scans passed and separate review verified
+bootstrap/provisioning fixes. Final review then correctly extended SA-03 to the
+delivered schema migrator: version/hash/time alone did not attribute security DDL.
+Current migrator writes a restricted migration-audit0.1 event on every applied or
+idempotent run, with actual authenticated technical actor, action/resource/outcome,
+policy, time/event/correlation IDs, canonical manifest digest and applied/verified
+versions. Deferred version-to-audit FK and the same transaction bind DDL, version
+rows and audit. Runtime gets no grants. CLI prints only a committed receipt.
+Tests23/24 use real CLI and database constraints to verify attribution/no-op
+history, failure rollback of new DDL/version/audit, and recovery. The implemented
+correction remains READY FOR RE-REVIEW at the new fixed source; older successful
+runs are not relabeled. Privileged migrator/DBA tamper capability is explicit.
+
 LocalWindows3.14.4 check history: foundation and two new discovery regressions
 passed; full unittest discovery52entries/46passed/6errors/0skips, with missing
 jsonschema/OpenAPI imports and WinError1314symlink privilege. No local Linux,
@@ -226,3 +239,9 @@ distinguishes current tests, inherited decisions and later mandatory evidence.
 تُسجّل هوية دخول قاعدة البيانات بوصفها هوية تقنية، ولا تُختلق هوية بشرية أو
 موافقة للمالك. حساب DBA جذر ثقة مميز خارج الخدمة؛ يمكنه تجاوز سياسات الصفوف
 وتغيير البيانات والسجلات، ولا يُدعى أنه حساب البيانات الوصفية محدود الصلاحيات.
+
+ويُسجّل تشغيل أداة ترحيل المخطط أيضًا، حتى عند التحقق دون تطبيق إصدار جديد،
+بهويتها التقنية الفعلية وإجراءها ونتيجتها وبصمة الإصدارات ومعرّفات الحدث والترابط.
+تلتزم تغييرات DDL وسجل الإصدارات والتدقيق معًا؛ فشل التدقيق يمنع اكتمالها،
+ولا تُصدر الأداة إيصال النجاح قبل الالتزام. الاختبارات الاصطناعية لا تمنح
+قبولًا لترقية مخطط عميل أو صلاحية نشر إنتاجي.
