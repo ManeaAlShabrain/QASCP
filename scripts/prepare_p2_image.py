@@ -33,7 +33,7 @@ def main():
         raise ValueError("Invalid built image identity")
     details = json.loads(subprocess.check_output(["docker", "image", "inspect", image], text=True))
     subprocess.run(["docker", "run", "--rm", "--network=none", "--entrypoint", "/bin/sh", image,
-                    "-c", "test -L /usr/local/bin/gosu && test \"$(readlink -f /usr/local/bin/gosu)\" = /sbin/su-exec && sha256sum /sbin/su-exec && apk info -v libxml2 su-exec"], check=True, timeout=20)
+                    "-c", "test -L /usr/local/bin/gosu && test \"$(readlink -f /usr/local/bin/gosu)\" = /sbin/su-exec && sha256sum /sbin/su-exec && apk info -v libxml2 su-exec libcrypto3 libssl3"], check=True, timeout=20)
     print("QASCP_P2_TEST_IMAGE="+json.dumps({"image_id": image, "inputs": receipt, "inspect": details}, sort_keys=True))
 
 

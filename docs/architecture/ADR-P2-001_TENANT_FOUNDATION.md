@@ -118,6 +118,16 @@ image ID must be identical in actual integration tests, scan and SBOM evidence.
 This is a disposable internal test dependency, not a customer release image.
 Actual retest/scan and separate reviewer disposition remain mandatory.
 
+Follow-up: the corrected9008979 candidate passed117foundation+20integration
+tests and the High/Critical gate, but retained6Medium+4Low scan entries across
+libcrypto3/libssl3,3.5.9-r0. Do not label it vulnerability-free. Their available
+3.5.9-r1 fixes were downloaded in46207033151 before adoption, then frozen in the
+current receipt. Install both signed/hash-verified APKs in the same internal
+test recipe; preserve the Apache2 licence from
+https://github.com/openssl/openssl/blob/openssl-3.5.9/LICENSE.txt.
+This resolves avoidable dependencies rather than requesting an unneeded risk
+deferral; actual final scan results remain required and separately reviewed.
+
 ## Acceptance
 
 Verify real signed-token/discovery/TLS allow/deny cases; live HTTP/ASGI entry

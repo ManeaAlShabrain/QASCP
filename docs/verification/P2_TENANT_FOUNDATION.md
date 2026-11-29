@@ -169,6 +169,16 @@ integration tests, full image scan and CycloneDX inventory; its exact SHA and
 scanner results must be retained with the candidate. Only synthetic internal use
 is considered; upstream binary redistribution obligations remain uncleared.
 
+Follow-up [46206817479](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46206817479)
+at9008979 passed117foundation+20integration tests, repeat-build comparison and
+the required High/Critical gate. It still reported6Medium+4Low OpenSSL entries
+(five distinct CVEs repeated across two packages), not zero vulnerabilities.
+Signed libcrypto3/libssl3 fixes3.5.9-r1 were downloaded without installation in
+46207033151, reviewed under upstream Apache2 terms, then frozen for the current
+test image. The licence is retained alongside the other notices. Current-source
+retest/scan and separate review remain required. See the exact
+[preserved iteration history](evidence/p2-validation-history-2026-11-29.json).
+
 LocalWindows3.14.4 check history: foundation and two new discovery regressions
 passed; full unittest discovery52entries/46passed/6errors/0skips, with missing
 jsonschema/OpenAPI imports and WinError1314symlink privilege. No local Linux,

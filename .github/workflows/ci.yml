@@ -91,6 +91,7 @@ jobs:
           "$RUNNER_TEMP/qascp-trivy/trivy" sbom --format json --output .p2-python-scan.json .p2-inputs.cdx.json
           "$RUNNER_TEMP/qascp-trivy/trivy" image --format json --output .p2-image-scan.json "$IMAGE"
           "$RUNNER_TEMP/qascp-trivy/trivy" image --format cyclonedx --output .p2-image.cdx.json "$IMAGE"
+          "$RUNNER_TEMP/qascp-trivy/trivy" --version
           python3 scripts/check_p2_scans.py
       - name: Preserve candidate wheel, scans and SBOMs
         if: ${{ always() }}

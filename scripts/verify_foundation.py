@@ -45,6 +45,8 @@ REQUIRED_FILES = (
     "ci/postgres-test.Dockerfile",
     "ci/notices/libxml2.LICENSE",
     "ci/notices/su-exec.LICENSE",
+    "ci/notices/OpenSSL.LICENSE",
+    "docs/verification/evidence/p2-validation-history-2026-11-29.json",
     "src/qascp/__init__.py",
     "src/qascp/app.py",
     "src/qascp/config.py",

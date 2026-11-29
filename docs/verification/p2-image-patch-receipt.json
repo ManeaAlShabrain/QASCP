@@ -23,9 +23,32 @@
       "upstream": "https://github.com/ncopa/su-exec",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/su-exec-0.3-r0.apk",
       "version": "0.3-r0"
+    },
+    {
+      "declared_license": "Apache-2.0",
+      "dependencies": "so:libc.musl-x86_64.so.1",
+      "filename": "libcrypto3-3.5.9-r1.apk",
+      "name": "libcrypto3",
+      "origin": "openssl",
+      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720",
+      "upstream": "https://www.openssl.org/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk",
+      "version": "3.5.9-r1"
+    },
+    {
+      "declared_license": "Apache-2.0",
+      "dependencies": "libcrypto3=3.5.9-r1 so:libc.musl-x86_64.so.1 so:libcrypto.so.3",
+      "filename": "libssl3-3.5.9-r1.apk",
+      "name": "libssl3",
+      "origin": "openssl",
+      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7",
+      "upstream": "https://www.openssl.org/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk",
+      "version": "3.5.9-r1"
     }
   ],
   "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/",
-  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46205937300",
-  "source_sha": "2815de5140406138ac473586a14ebaae2bb5850c"
+  "source_sha": "be177e36a73cd3b803c1acc0924708857c63c7b4",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46207033151",
+  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/9008979b1bf610072bb08e36e770a42175f441b3/docs/verification/p2-image-patch-receipt.json"
 }
