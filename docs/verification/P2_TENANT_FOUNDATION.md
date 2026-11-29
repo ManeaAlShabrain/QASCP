@@ -10,7 +10,10 @@ The installable `qascp-foundation` wheel exposes process-only `/live` and
 `GET /api/v2/tenancy/current`. The latter requires one Bearer access token with
 `typ=at+jwt`, RS256, exact configured issuer/API audience, valid integer dates,
 lifetime at most3600s, subject and trusted issuer `amr` containing `mfa`.
-Clock leeway30s; key cache60s; unknown-key refresh limited5s. This is an explicit
+Clock leeway30s; key cache60s; unknown-key refresh limited5s. Discovery and JWKS
+run in a secret-free isolated child process under one total3s deadline, including
+refresh coordination. Timeout kills/reaps the process; cached valid keys do not
+wait for refresh. This is an explicit
 issuer integration profile: an issuer must truthfully attest MFA for that API
 access token. Browser ID tokens are rejected. TLS discovery/JWKS stays on the
 configured origin, with no redirects, proxies or token-supplied URLs.
@@ -35,6 +38,10 @@ membership. Pool count is configured (max16tenants), max4connections/tenant,
 max32waiters,3s acquisition/connect timeout. Transactions bound statement/lock/
 idle timeouts; rollback/reset precedes reuse. TLS database connections require
 verify-full and a configured root CA.
+Client protocol waits are also bounded3s and failed connections are closed,
+because a paused server cannot enforce its own statement timeout. Unknown commit
+outcomes return503, never success; a future write API will need its own durable
+idempotency/reconciliation design rather than treating a timeout as rollback proof.
 
 Append-only storage is not cryptographic nonrepudiation: stolen tenant DB
 credentials can fabricate same-tenant inserts/attribution. RLS limits that login
@@ -89,11 +96,12 @@ cmp .p2-dist/*.whl .p2-dist-repeat/*.whl
 .venv-p2/bin/python -m pip install --isolated --no-deps --no-index .p2-dist/*.whl
 .venv-p2/bin/python -m pip check
 .venv-p2/bin/python scripts/verify_p2_inputs.py
+python3 scripts/prepare_p2_image.py
 .venv-p2/bin/python -m unittest discover -s integration_tests -v
 ```
 
 The harness generates ephemeral CA/TLS/signing keys and random credentials,
-starts the exact PostgreSQL image in a disposable loopback-only container,
+starts the exact patched PostgreSQL image ID in a disposable loopback-only container,
 bootstraps distinct roles, applies migrations, provisions two synthetic tenants
 with repeated subject/actor IDs, and starts the installed wheel's HTTPS entry
 point in isolated Python outside the source directory. Fixtures never enter the
@@ -136,9 +144,37 @@ QASCP_OIDC_CA_FILE; private0600QASCP_TENANT_CONNECTIONS_FILE mapping tenant UUID
 to DSN. Every DSN must explicitly supply only host,port,dbname,user,password,
 sslmode=verify-full,sslrootcert,connect_timeout=3. The login must equal
 qascp_t_ followed by the tenant's32hex digits. No PG service/options injection.
+Ambient PG-prefixed environment variables are rejected. Operator/migrator paths
+use the same explicit TLS-only DSN profile and require separate credentials.
 Set QASCP_TLS_CERT, QASCP_TLS_KEY, optional QASCP_PORT(default8443); qascp-serve
 binds127.0.0.1, disables request access logs/proxy-header trust/docs/debug.
 External exposure/load balancing and deployment topology are not accepted here.
+
+## Corrective validation history2026-11-29
+
+| Evidence | Actual result and correction |
+|---|---|
+| [46032435878](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46032435878), [46032687077](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46032687077) | Installed-wheel builds passed; test service setup failed,0integration tests. Generated certificates were corrected to include strict CA key usage, SKI/AKI and server EKU. TLS verification was retained. |
+| [46205566577](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46205566577) |14/15live integration cases passed; paused PostgreSQL left the request waiting. Added bounded Psycopg protocol waits and connection discard. |
+| [46205664650](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46205664650) |15/15live integration cases passed, two wheel builds matched; image scan rejected High/Critical libxml2 and old Go runtime in gosu. Python-distribution SBOM scan reported no vulnerabilities, with native-library coverage limits retained. Gate failed correctly. |
+| [46205937300](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46205937300) | Signed Alpine update candidates downloaded/identified without installation; exact hashes/version/licence metadata frozen in [patch receipt](p2-image-patch-receipt.json). |
+| Separate security review atde43bab/treeab08e287 | SA-01 confirmed inactivity-timeout/global-lock weakness; SA-02 identified missing signature/TLS/redirect negatives. Implementer corrections use a killable/reaped fetch process, cache-fast path and actual negative/concurrent tests. READY FOR RE-REVIEW; no implementer VERIFIED FIXED verdict. |
+
+The original official image is retained as the pinned base/provenance, not
+accepted unpatched. The original recipe updates signed libxml2-r5 and replaces
+the old Go-based privilege-drop binary with signed native su-exec0.3-r0. No CVE
+ignore list, severity downgrade, scanner exclusion or privilege-drop bypass is
+used. Real PostgreSQL UID is tested nonzero. The built image ID is shared by
+integration tests, full image scan and CycloneDX inventory; its exact SHA and
+scanner results must be retained with the candidate. Only synthetic internal use
+is considered; upstream binary redistribution obligations remain uncleared.
+
+LocalWindows3.14.4 check history: foundation and two new discovery regressions
+passed; full unittest discovery52entries/46passed/6errors/0skips, with missing
+jsonschema/OpenAPI imports and WinError1314symlink privilege. No local Linux,
+PostgreSQL, installed-app or scan success is inferred. Hosted supported results
+must be separately bound. The [36-row scope disposition](P2_TENANT_REQUIREMENT_COVERAGE.md)
+distinguishes current tests, inherited decisions and later mandatory evidence.
 
 ## ملخص التنفيذ وحدوده
 

@@ -71,8 +71,10 @@ are exact locks/image adopted and installed for synthetic validation.
 Licence families are not flattened: Psycopg/pool LGPL-3.0-only; crypto
 Apache-2.0 OR BSD-3-Clause; API/JWT/server/test tools use their declared licences.
 Unmodified separately installed libraries retain upstream licence material.
-No third-party binary bundle, modification, customer redistribution or legal
-clearance is authorized. Unknown/conflicting rights or active advisories block
+No third-party library source modification, customer binary redistribution or
+legal clearance is authorized. The explicit disposable internal test-image
+security update below is permitted within that synthetic scope, with upstream
+licence notices retained. Unknown/conflicting rights or active advisories block
 the affected adoption. Actual deployment/distribution licence/NOTICE/source
 duties require their own rights review and artifact inventory before that use.
 
