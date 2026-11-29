@@ -21,7 +21,7 @@ from uuid import uuid4
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 import jwt
 from jwt.algorithms import RSAAlgorithm
 import httpx
@@ -49,11 +49,23 @@ def material(folder):
     ca = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(ca_key.public_key())
           .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(minutes=1))
           .not_valid_after(now+timedelta(days=1)).add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+          .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
+          .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+          .add_extension(x509.KeyUsage(digital_signature=False, content_commitment=False, key_encipherment=False,
+                                       data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True,
+                                       encipher_only=None, decipher_only=None), critical=True)
           .sign(ca_key, hashes.SHA256()))
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
             .issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number())
             .not_valid_before(now-timedelta(minutes=1)).not_valid_after(now+timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+            .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=True,
+                                        data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
+                                        encipher_only=None, decipher_only=None), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
             .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
             .sign(ca_key, hashes.SHA256()))
     for filename, data in (("ca.crt", ca.public_bytes(serialization.Encoding.PEM)),
@@ -178,7 +190,7 @@ class Lab:
             try:
                 if self.client.get("/live").status_code == 200:
                     break
-            except httpx.HTTPError:
+            except httpx.HTTPError as failure:
                 if self.process.poll() is not None or attempt == 79:
                     self.log.flush()
                     diagnostic = (self.folder/"service.log").read_text(errors="replace")[-8000:]
@@ -186,7 +198,8 @@ class Lab:
                                       self.admin, self.migrator, *self.connections.values()]:
                         diagnostic = diagnostic.replace(sensitive, "[REDACTED]")
                     diagnostic = re.sub(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[REDACTED_TOKEN]", diagnostic)
-                    raise RuntimeError("Installed HTTPS service did not start; sanitized test-process diagnostic: "+diagnostic) from None
+                    raise RuntimeError("Installed HTTPS service did not start; client error type="+type(failure).__name__+
+                                       "; sanitized test-process diagnostic: "+diagnostic) from None
                 time.sleep(0.1)
 
     def dsn(self, user, password):
