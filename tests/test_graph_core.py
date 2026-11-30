@@ -146,6 +146,8 @@ class GraphCoreTests(GraphFixture, unittest.TestCase):
                 self.snapshot_for(nodes,edges)
 
     def test_11_bounds_expiry_and_authority_fail_closed(self):
+        with self.assertRaises(GraphError):
+            replace(SCOPE,authorization_version=" ")
         for change in ({"depth":True},{"depth":3},{"limit":201},{"limit":0},{"direction":"all"}):
             with self.assertRaises(GraphError):
                 Query(uid(10),**change)

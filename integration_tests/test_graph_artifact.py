@@ -1,6 +1,7 @@
 """Installed-wheel/core-contract tests; no graph HTTP/DB claim is made."""
 
 from datetime import datetime, timedelta, timezone
+import base64
 import json
 from pathlib import Path
 import unittest
@@ -30,6 +31,10 @@ class InstalledGraphCore(unittest.TestCase):
         page,last=core.neighborhood(*args)
         self.assertTrue(page["truncated"])
         page["next_cursor"]=keys.issue(snapshot,query,scope,last)
+        encoded=page["next_cursor"].split(".")[1]
+        payload=json.loads(base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4)))
+        binding=json.loads((ROOT/"contracts/qascp-2/graph/cursor-binding.schema.json").read_text())
+        jsonschema.Draft202012Validator(binding,format_checker=jsonschema.FormatChecker()).validate(payload)
         validator.validate(page)
         position=keys.verify(page["next_cursor"],snapshot,query,scope)
         final,last=core.neighborhood(*args,after=position)

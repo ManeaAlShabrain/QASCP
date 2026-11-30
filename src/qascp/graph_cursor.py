@@ -6,6 +6,7 @@ Database/current resource authorization and snapshot quotas are adapter duties.
 
 import base64
 from dataclasses import asdict
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
@@ -51,9 +52,19 @@ class CursorKeys:
     def _binding(snapshot, query, scope):
         if type(snapshot) is not Snapshot or type(query) is not Query or type(scope) is not Scope or snapshot.scope != scope:
             raise GraphUnavailable("Cursor unavailable")
-        return {"scope": asdict(scope), "snapshot": snapshot.snapshot_id, "generation": snapshot.generation_id,
-                "commit": snapshot.commit_position, "cutoff": snapshot.knowledge_cutoff.isoformat(),
-                "valid_at": snapshot.valid_at.isoformat(), "expires": snapshot.expires_at.timestamp(), "query": asdict(query)}
+        digest = hashlib.sha256(json.dumps(asdict(query), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        return {"cursor_version": "0.2", "tenant_id": scope.tenant_id, "principal_id": scope.principal_id,
+                "authorization_version": scope.authorization_version, "root_id": query.root_id,
+                "snapshot_id": snapshot.snapshot_id, "generation_id": snapshot.generation_id,
+                "query_digest": digest, "knowledge_cutoff": snapshot.knowledge_cutoff.isoformat().replace("+00:00", "Z"),
+                "valid_at": snapshot.valid_at.isoformat().replace("+00:00", "Z"),
+                "expires_at": snapshot.expires_at.isoformat().replace("+00:00", "Z")}
+
+    @staticmethod
+    def _message(key_id, encoded, snapshot):
+        # Extra trusted server context is MAC-bound, not injected into the strict
+        # selected cursor0.2 payload. The adapter retrieves it with the snapshot.
+        return (key_id+"."+encoded+"."+snapshot.commit_position).encode()
 
     def issue(self, snapshot, query, current_scope, last):
         binding = self._binding(snapshot, query, current_scope)
@@ -62,16 +73,18 @@ class CursorKeys:
         uuid(last[1])
         with self._lock:
             now = self._clock()
-            if not snapshot.knowledge_cutoff.timestamp() <= now < binding["expires"]:
+            if not snapshot.knowledge_cutoff.timestamp() <= now < snapshot.expires_at.timestamp():
                 raise GraphUnavailable("Cursor unavailable")
             if now-self._keys[self._active][1] >= 86400:
                 self._rotate()
             key_id = self._active
-            payload = {"v": "0.2", **binding, "issued": now, "last": list(last)}
+            payload = {**binding, "key_id": key_id,
+                       "issued_at": datetime.fromtimestamp(now,timezone.utc).isoformat().replace("+00:00", "Z"),
+                       "last_hop": last[0], "last_edge_id": last[1]}
             raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
             encoded = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
             message = key_id+"."+encoded
-            signature = hmac.new(self._keys[key_id][0], message.encode(), hashlib.sha256).hexdigest()
+            signature = hmac.new(self._keys[key_id][0], self._message(key_id,encoded,snapshot), hashlib.sha256).hexdigest()
             token = message+"."+signature
             if len(token)>4096:
                 raise GraphError("Cursor bound exceeded")
@@ -89,24 +102,27 @@ class CursorKeys:
                 key, made, until = self._keys[key_id]
                 if now < made or now >= until or now-made >= 86700:
                     raise ValueError()
-                expected = hmac.new(key, (key_id+"."+encoded).encode(), hashlib.sha256).hexdigest()
+                expected = hmac.new(key, self._message(key_id,encoded,snapshot), hashlib.sha256).hexdigest()
             if not hmac.compare_digest(signature, expected):
                 raise ValueError()
             raw = base64.b64decode(encoded+"="*(-len(encoded)%4), altchars=b"-_", validate=True)
             if base64.urlsafe_b64encode(raw).rstrip(b"=").decode()!=encoded:
                 raise ValueError()
             value = json.loads(raw)
-            if set(value)!=set(binding)|{"v", "issued", "last"} or value["v"]!="0.2":
+            if set(value)!=set(binding)|{"key_id", "issued_at", "last_hop", "last_edge_id"} or value["key_id"]!=key_id:
                 raise ValueError()
             if any(value[k]!=v for k,v in binding.items()):
                 raise ValueError()
-            issued = value["issued"]
-            if type(issued) not in (int,float) or not snapshot.knowledge_cutoff.timestamp() <= issued <= now < binding["expires"] or now-issued>=300:
+            issued_text = value["issued_at"]
+            if type(issued_text) is not str or not issued_text.endswith("Z"):
                 raise ValueError()
-            last = value["last"]
-            if type(last) is not list or len(last)!=2 or type(last[0]) is not int or not 1 <= last[0]<=query.depth:
+            issued = datetime.fromisoformat(issued_text).timestamp()
+            if not snapshot.knowledge_cutoff.timestamp() <= issued <= now < snapshot.expires_at.timestamp() or now-issued>=300:
+                raise ValueError()
+            last = (value["last_hop"],value["last_edge_id"])
+            if type(last[0]) is not int or not 1 <= last[0]<=query.depth:
                 raise ValueError()
             uuid(last[1])
-            return tuple(last)
+            return last
         except (ValueError, KeyError, TypeError, UnicodeError, OverflowError):
             raise GraphUnavailable("Cursor unavailable") from None

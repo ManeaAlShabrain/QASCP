@@ -36,7 +36,8 @@ def instant(value):
 
 
 def stamp(value):
-    if not isinstance(value, str) or not 1 <= len(value) <= 128 or not value.isascii() or not value.isprintable():
+    if (not isinstance(value, str) or not 1 <= len(value) <= 128 or not value.isascii()
+            or not value.isprintable() or not value.strip()):
         raise GraphError("Invalid trusted authorization stamp")
     return value
 

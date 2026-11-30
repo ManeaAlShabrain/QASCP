@@ -47,6 +47,18 @@ restart invalidates all tokens. This process-local profile has no shared-worker
 key distribution, external key lifecycle, operator endpoint or production
 cryptographic approval. It must not be mistaken for deployed cursor service.
 
+The authenticated internal JSON payload matches selected cursor-binding0.2
+exactly, including UTC-Z timestamps, key_id and query_digest. The digest uses
+UTF-8 sorted compact JSON of root_id/depth/limit/direction from typed Query;
+producer and verifier share this one normalization. The immutable adapter
+commit_position is additional MAC context, not an extra strict-schema field.
+The token wire form is key_id.base64url(payload-without-padding).hex-HMAC.
+Its MAC input is the UTF-8 wire prefix followed by dot and trusted commit_position.
+The installed-wheel check validates BOTH page0.2 and cursor-binding0.2.
+The initial4575179 candidate's nested internal binding shape was corrected after
+separate verification identified its contract mismatch; its results keep their
+original input. This correction introduces no contract version/identity change.
+
 ## Required integration before package acceptance
 
 The trusted adapter must authenticate current membership and graph permission,
@@ -69,6 +81,12 @@ No third-party code, new dependency, new regulatory applicability, external
 content adoption or rights claim is introduced.
 
 ## القرار العربي
+
+تطابق حمولة المؤشر الداخلية عقد cursor-binding0.2 المثبت، بأسماء الحقول
+والأوقات بصيغة UTC-Z وبصمة الاستعلام. ترتبط نقطة تثبيت البيانات بالتوقيع
+كسياق خادم إضافي دون تغيير حقول العقد. يتحقق اختبار الحزمة المثبتة من عقد
+الصفحة وعقد المؤشر معًا. صُحح اختلاف شكل الحمولة الذي كشفته المراجعة في
+النسخة4575179؛ وتبقى نتائج تلك النسخة محفوظة بنطاقها الأصلي.
 
 تنفذ هذه الحزمة نواة داخلية أصلية للرسم البياني ومؤشرات متابعة محمية فقط؛
 لا تضيف واجهة HTTP أو إثباتًا لمصدر الملاحظة أو عزلًا فعليًا جديدًا في قاعدة
