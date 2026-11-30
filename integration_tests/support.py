@@ -159,7 +159,7 @@ class Issuer:
 
 
 class Lab:
-    def __init__(self):
+    def __init__(self, baseline_only=False):
         self.temp = tempfile.TemporaryDirectory(prefix="qascp-p2-")
         self.folder = Path(self.temp.name)
         self.folder.chmod(0o755)  # Only test TLS public material is mounted; secrets remain 0600.
@@ -190,7 +190,21 @@ class Lab:
         spec.loader.exec_module(operator)
         self.operator = operator
         self.bootstrap_receipt = operator.bootstrap(self.admin, migrator_password)
-        migrate(self.migrator)
+        if baseline_only:
+            from importlib.resources import files
+            from unittest.mock import patch
+            class Baseline:
+                def __init__(self, folder):
+                    self.folder = folder
+
+                def joinpath(self, name):
+                    return self.folder
+            with tempfile.TemporaryDirectory(prefix="qascp-schema001-") as folder:
+                (Path(folder)/"001_tenancy.sql").write_bytes(files("qascp").joinpath("migrations/001_tenancy.sql").read_bytes())
+                with patch("qascp.migrate.files", return_value=Baseline(Path(folder))):
+                    migrate(self.migrator)
+        else:
+            migrate(self.migrator)
         self.connections = {}
         for index, tenant in enumerate(TENANTS):
             operator.provision(self.admin, tenant, self.passwords[index], "Synthetic Tenant "+str(index), self.issuer.url, "same-subject", ACTOR)

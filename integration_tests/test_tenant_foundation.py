@@ -200,15 +200,15 @@ class TenantFoundation(unittest.TestCase):
         self.assertEqual(self.lab.request().status_code, 200)
 
     def test_10_migration_idempotence_drift_and_separate_roles(self):
-        first = self.admin("SELECT version,sha256,applied_at FROM public.qascp_migrations")
+        first = self.admin("SELECT version,sha256,applied_at FROM public.qascp_migrations ORDER BY version")
         migrate(self.lab.migrator)
-        self.assertEqual(first, self.admin("SELECT version,sha256,applied_at FROM public.qascp_migrations"))
+        self.assertEqual(first, self.admin("SELECT version,sha256,applied_at FROM public.qascp_migrations ORDER BY version"))
         try:
-            self.admin("UPDATE public.qascp_migrations SET sha256=%s", ("0"*64,))
+            self.admin("UPDATE public.qascp_migrations SET sha256=%s WHERE version=%s", ("0"*64, first[0][0]))
             with self.assertRaises(ValueError):
                 migrate(self.lab.migrator)
         finally:
-            self.admin("UPDATE public.qascp_migrations SET sha256=%s", (first[0][1],))
+            self.admin("UPDATE public.qascp_migrations SET sha256=%s WHERE version=%s", (first[0][1], first[0][0]))
         with self.assertRaises(ValueError):
             migrate(self.lab.connections[TENANTS[0]])
         with psycopg.connect(self.lab.migrator) as conn:
@@ -499,7 +499,7 @@ class TenantFoundation(unittest.TestCase):
         self.assertNotIn(self.lab.migrator, result.stdout+result.stderr)
         receipt = json.loads(result.stdout.strip().split("QASCP_MIGRATION_RECEIPT=")[1])
         self.assertEqual(receipt["applied_versions"], [])
-        self.assertEqual(receipt["verified_versions"], ["001_tenancy.sql"])
+        self.assertEqual(receipt["verified_versions"], sorted(p.name for p in files("qascp").joinpath("migrations").iterdir()))
         self.assertEqual(original, self.admin("SELECT audit_event_id::text FROM public.qascp_migrations WHERE version='001_tenancy.sql'")[0][0])
         events = self.admin("SELECT to_jsonb(e) FROM public.qascp_migration_audit e ORDER BY occurred_at")
         schema = json.loads((ROOT/"contracts/p2/migration-audit-0.1.schema.json").read_text())
@@ -522,14 +522,14 @@ class TenantFoundation(unittest.TestCase):
                 return self.folder
         try:
             with tempfile.TemporaryDirectory() as folder:
-                original = files("qascp").joinpath("migrations/001_tenancy.sql").read_bytes()
-                (Path(folder)/"001_tenancy.sql").write_bytes(original)
-                (Path(folder)/"002_audit_fault_probe.sql").write_text("CREATE TABLE public.qascp_migration_probe(value integer); REVOKE ALL ON public.qascp_migration_probe FROM PUBLIC;")
+                for original in files("qascp").joinpath("migrations").iterdir():
+                    (Path(folder)/original.name).write_bytes(original.read_bytes())
+                (Path(folder)/"003_audit_fault_probe.sql").write_text("CREATE TABLE public.qascp_migration_probe(value integer); REVOKE ALL ON public.qascp_migration_probe FROM PUBLIC;")
                 with patch("qascp.migrate.files", return_value=Resources(Path(folder))):
                     with self.assertRaises(psycopg.errors.CheckViolation):
                         migrate(self.lab.migrator)
             self.assertIsNone(self.admin("SELECT to_regclass('public.qascp_migration_probe')")[0][0])
-            self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migrations WHERE version='002_audit_fault_probe.sql'")[0][0], 0)
+            self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migrations WHERE version='003_audit_fault_probe.sql'")[0][0], 0)
             self.assertEqual(self.admin("SELECT count(*) FROM public.qascp_migration_audit")[0][0], count)
         finally:
             self.admin("ALTER TABLE public.qascp_migration_audit DROP CONSTRAINT test_migration_audit_unavailable")

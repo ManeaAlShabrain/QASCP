@@ -79,4 +79,6 @@ def create_app():
         except AccessDenied:
             return error(request, 403, "forbidden")
 
+    from .inventory_api import install_inventory_routes
+    install_inventory_routes(app, identity, tenancy, error)
     return app

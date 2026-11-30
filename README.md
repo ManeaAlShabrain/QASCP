@@ -8,11 +8,11 @@ Enterprise cybersecurity and AI assurance for Qatar's financial sector.
 
 **One Platform. Every Security Domain. Continuous Assurance.**
 
-The enterprise-banking target connects 24 security domains through a security knowledge graph, contextual reasoning, continuous assurance and human-controlled response orchestration. P1 design is approved for synthetic Internal Development Readiness under [P1-EXIT-001](docs/governance/decisions/P1-EXIT-001-APPROVAL.md). The active phase is P2; its first tenant foundation is implemented as a candidate in [PR50](https://github.com/ManeaAlShabrain/QASCP/pull/50), with exact-source checks/reviews and package acceptance recorded separately. The remaining domain/business features below are design contracts, not delivered runtime functionality.
+The enterprise-banking target connects24security domains through a security knowledge graph, contextual reasoning, continuous assurance and human-controlled response orchestration. P1 design is approved for synthetic Internal Development Readiness under [P1-EXIT-001](docs/governance/decisions/P1-EXIT-001-APPROVAL.md). Active phaseP2: the first tenant foundation was accepted and merged in [PR50](https://github.com/ManeaAlShabrain/QASCP/pull/50), recorded in [P2-PKG-01](docs/governance/decisions/P2-PKG-01-ACCEPTANCE.md). The next [manual inventory/source-binding package](docs/verification/P2_INVENTORY.md) is an implemented candidate requiring its own actual tests/reviews/acceptance. Remaining domain/business features below are design contracts, not delivered runtime functionality.
 
 See [tenant foundation, clean build, operator paths and retained failures](docs/verification/P2_TENANT_FOUNDATION.md), the separately versioned [foundation API](contracts/p2/foundation-openapi-0.1.json), [36-criterion scope/evidence disposition](docs/verification/P2_TENANT_REQUIREMENT_COVERAGE.md), and [current phase record](docs/verification/README.md). No P2 exit, customer deployment, human enterprise assurance or regulatory approval is claimed.
 
-اعتُمد تصميم P1 للتطوير الداخلي ببيانات اصطناعية فقط. المرحلة النشطة P2؛ حزمة الهوية وعزل المؤسسات الأولى نسخة منفذة للمراجعة، وليست اعتمادًا للمرحلة أو إذنًا للإنتاج. تبقى وظائف المجالات الأخرى وعقودها خططًا إلى أن تُنفّذ وتُختبر وتُقبل في نطاقها.
+اعتُمد تصميم P1 والحزمة الأولى من P2 للتطوير الداخلي ببيانات اصطناعية فقط. المرحلة النشطة P2؛ حزمة الجرد والمصادر التالية نسخة منفذة للمراجعة، وليست اعتمادًا للمرحلة أو إذنًا للإنتاج. تبقى وظائف المجالات الأخرى وعقودها خططًا إلى أن تُنفّذ وتُختبر وتُقبل في نطاقها.
 
 - [Product requirements, domain coverage and banking scenarios](docs/product/QASCP_2_PRD.md)
 - [Architecture and proposed ADRs](docs/architecture/QASCP_2_ARCHITECTURE.md)
