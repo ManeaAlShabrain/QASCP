@@ -1,5 +1,11 @@
 # P2 — Core security data platform entry
 
+Current2026-12-01: PR51 was merged at b1f7fa2 after its fixed45c5916 candidate
+passed159tests and four separate AI reviews. Owner instructed continuation.
+Begin V2-P2-03 with the [internal graph core](P2_GRAPH_CORE.md); database/HTTP
+graph integration and package acceptance remain pending. Earlier dated entries
+below retain their historical scope. No P2 phase-exit or P3 authorization.
+
 Current2026-11-30: [V2-P2-01 internal acceptance](../governance/decisions/P2-PKG-01-ACCEPTANCE.md)
 records actual reply/merge at the fixed reviewed source. Continue with
 [V2-P2-02 inventory](P2_INVENTORY.md). P2 phase exit remains unapproved. Dated

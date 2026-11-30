@@ -23,9 +23,13 @@ tree. Approval, merge and checks are distinct records; no history is rewritten.
 
 **P2: IN PROGRESS / not phase-approved.** V2-P2-01 was accepted under
 [P2-PKG-01](../governance/decisions/P2-PKG-01-ACCEPTANCE.md), reviewed source3efc515,
-mergedPR50/e68e3f1 with the same tested tree. Current package V2-P2-02 adds
-[inventory, identity metadata and manual source bindings](P2_INVENTORY.md).
-Current-source supported tests/reviews and package acceptance remain required.
+mergedPR50/e68e3f1 with the same tested tree. V2-P2-02 delivered
+[inventory, identity metadata and manual source bindings](P2_INVENTORY.md) in
+mergedPR51/b1f7fa2, reviewed45c5916 with159tests/fourAIreviews.
+Owner requested continuation after handoff; merge alone is not acceptance.
+Current V2-P2-03 starts with [typed traversal and cursor core](P2_GRAPH_CORE.md),
+not a mounted graph service. Actual graph HTTP/DB integration and current-source
+checks/reviews remain required before whole-package acceptance.
 Synthetic internal work only; customer data, production connection and later-phase
 exit remain prohibited. P2-V01/02 and cumulative checks continue to apply.
 
