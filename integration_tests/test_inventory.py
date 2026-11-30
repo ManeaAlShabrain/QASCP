@@ -246,11 +246,15 @@ class InventoryIntegration(unittest.TestCase):
             self.admin("ALTER TABLE qascp.inventory_audit DROP CONSTRAINT operator_audit_unavailable")
 
     def test_12_absolute_operation_budget_discards_connection_without_partial_commit(self):
+        source = self.source()
+        created = []
         tenancy = Tenancy(self.lab.connections)
         tenancy.open()
         inventory = Inventory(tenancy)
         correlation = str(uuid4())
         def slow(conn, actor):
+            item = inventory.create(conn, TENANTS[0], actor, source, {"source_record_id": "deadline-rollback", "resource": ASSET})
+            created.append(item["resource_id"])
             for _ in range(70):
                 conn.execute("SELECT pg_sleep(0.1)")
             return {"schema_version": "0.1"}
@@ -261,6 +265,9 @@ class InventoryIntegration(unittest.TestCase):
                               "tenant", TENANTS[0], correlation, slow)
             self.assertLess(time.monotonic()-started, 7)
             self.assertEqual(self.admin("SELECT count(*) FROM qascp.inventory_audit WHERE correlation_id=%s", (correlation,))[0][0], 0)
+            self.assertEqual(len(created), 1)
+            for table in ("source_binding", "resource_registry", "asset_record"):
+                self.assertEqual(self.admin(sql.SQL("SELECT count(*) FROM qascp.{} WHERE tenant_id=%s AND resource_id=%s").format(sql.Identifier(table)), (TENANTS[0], created[0]))[0][0], 0)
         finally:
             tenancy.close()
 
@@ -276,6 +283,78 @@ class InventoryIntegration(unittest.TestCase):
         self.assertEqual(self.lab.client.get(url, headers=headers, params={"tenant_id": TENANTS[1]}).status_code, 400)
         duplicates = [("Authorization", "Bearer "+token), ("X-Tenant-ID", TENANTS[0]), ("X-Tenant-ID", TENANTS[1])]
         self.assertEqual(self.lab.client.get(url, headers=duplicates).status_code, 400)
+
+    def test_14_known_member_denials_are_attributable_and_audit_failure_is_closed(self):
+        body = {"schema_version": "0.1", "display_name": "Synthetic denied source"}
+        before = self.admin("SELECT count(*) FROM qascp.inventory_source")[0][0]
+        response = self.call("POST", "/sources", body, subject="inventory-reader")
+        self.assertEqual(response.status_code, 403)
+        event = self.admin("SELECT actor_id,actor_type,outcome FROM qascp.inventory_audit WHERE correlation_id=%s", (response.json()["correlation_id"],))
+        self.assertEqual(event, [(READER, "user", "denied")])
+        for actor_type, active in (("user", False), ("workload", True), ("connector", True), ("system", True)):
+            try:
+                self.admin("UPDATE qascp.membership SET actor_type=%s,active=%s,authorization_version=authorization_version+1 WHERE tenant_id=%s AND actor_id=%s", (actor_type, active, TENANTS[0], ACTOR))
+                response = self.call("POST", "/sources", body)
+                self.assertEqual(response.status_code, 403)
+                event = self.admin("SELECT actor_id,actor_type,outcome FROM qascp.inventory_audit WHERE correlation_id=%s", (response.json()["correlation_id"],))
+                self.assertEqual(event, [(ACTOR, actor_type, "denied")])
+            finally:
+                self.admin("UPDATE qascp.membership SET actor_type='user',active=true,authorization_version=authorization_version+1 WHERE tenant_id=%s AND actor_id=%s", (TENANTS[0], ACTOR))
+        self.assertEqual(self.admin("SELECT count(*) FROM qascp.inventory_source")[0][0], before)
+        self.admin("ALTER TABLE qascp.inventory_audit ADD CONSTRAINT denied_audit_unavailable CHECK(outcome<>'denied') NOT VALID")
+        try:
+            response = self.call("POST", "/sources", body, subject="inventory-reader")
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(self.admin("SELECT count(*) FROM qascp.inventory_audit WHERE correlation_id=%s", (response.json()["correlation_id"],))[0][0], 0)
+        finally:
+            self.admin("ALTER TABLE qascp.inventory_audit DROP CONSTRAINT denied_audit_unavailable")
+
+    def test_15_concurrent_source_and_acl_revocation_wait_for_actual_read_locks(self):
+        for disable_source in (False, True):
+            source = self.source()
+            item = self.create(source)
+            self.assertEqual(self.call("PUT", f"/sources/{source}/access/{READER}", {"schema_version": "0.1", "expected_version": 0, "permissions": ["read"], "active": True}).status_code, 200)
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                with psycopg.connect(self.lab.connections[TENANTS[0]]) as conn:
+                    conn.execute("SELECT set_config('qascp.tenant_id',%s,true)", (TENANTS[0],))
+                    inventory = Inventory(None)
+                    inventory.source(conn, TENANTS[0], source, READER)
+                    if disable_source:
+                        pending = executor.submit(self.call, "PUT", "/sources/"+source, {"schema_version": "0.1", "expected_version": 1, "display_name": "Synthetic concurrently disabled", "active": False})
+                    else:
+                        pending = executor.submit(self.call, "PUT", f"/sources/{source}/access/{READER}", {"schema_version": "0.1", "expected_version": 1, "permissions": [], "active": False})
+                    observed = False
+                    deadline = time.monotonic()+0.6
+                    while time.monotonic()<deadline:
+                        waiting = self.admin("SELECT count(*) FROM pg_stat_activity WHERE usename=%s AND wait_event_type='Lock' AND query LIKE '%%qascp.inventory_source%%'", ("qascp_t_"+TENANTS[0].replace("-", ""),))[0][0]
+                        if waiting:
+                            observed = True
+                            break
+                        time.sleep(0.02)
+                    self.assertTrue(observed, "Real source mutation must wait for the held authorized read lock")
+                    self.assertFalse(pending.done())
+                self.assertEqual(pending.result(timeout=4).status_code, 200)
+            if not disable_source:
+                self.assertEqual(self.call("GET", "/resources/"+item["resource_id"], subject="inventory-reader").status_code, 404)
+
+    def test_16_all_remaining_mutations_rollback_on_audit_constraint_failure(self):
+        source = self.source()
+        item = self.create(source)
+        before_sources = self.admin("SELECT count(*) FROM qascp.inventory_source")[0][0]
+        self.admin("ALTER TABLE qascp.inventory_audit ADD CONSTRAINT remaining_audit_unavailable CHECK(action NOT IN ('inventory.source.create','inventory.source.update','inventory.resource.update')) NOT VALID")
+        try:
+            self.assertEqual(self.call("POST", "/sources", {"schema_version": "0.1", "display_name": "Synthetic rollback source"}).status_code, 503)
+            self.assertEqual(self.admin("SELECT count(*) FROM qascp.inventory_source")[0][0], before_sources)
+            response = self.call("PUT", "/sources/"+source, {"schema_version": "0.1", "expected_version": 1, "display_name": "Synthetic forbidden update", "active": False})
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(self.admin("SELECT active,version FROM qascp.inventory_source WHERE tenant_id=%s AND source_id=%s", (TENANTS[0], source)), [(True, 1)])
+            response = self.call("PUT", "/resources/"+item["resource_id"], {"schema_version": "0.1", "expected_version": 1, "resource": {**ASSET, "display_name": "Synthetic rollback update"}})
+            self.assertEqual(response.status_code, 503)
+            got = self.call("GET", "/resources/"+item["resource_id"]).json()
+            self.assertEqual(got["version"], 1)
+            self.assertEqual(got["resource"], ASSET)
+        finally:
+            self.admin("ALTER TABLE qascp.inventory_audit DROP CONSTRAINT remaining_audit_unavailable")
 
 
 class InventoryUpgrade(unittest.TestCase):

@@ -77,24 +77,28 @@ class Inventory:
                 conn.execute("SELECT set_config('qascp.tenant_id',%s,true)", (tenant,))
                 member = conn.execute("SELECT actor_id::text,actor_type,active,authorization_version,permissions "
                                       "FROM qascp.lock_membership(%s,%s,%s)", (tenant, identity.issuer, identity.subject)).fetchone()
-                if not member or member[1] != "user" or not member[2] or permission not in member[4]:
+                if not member:
                     raise AccessDenied()
-                actor, _, _, authorization, _ = member
-                try:
-                    # A domain denial rolls back any partial callback work but
-                    # retains its required denied audit in the outer transaction.
-                    with conn.transaction():
-                        result = operation(conn, actor)
-                except InventoryFault as exc:
-                    failure = exc
+                actor, actor_type, active, authorization, permissions = member
+                if actor_type != "user" or not active or permission not in permissions:
+                    failure = AccessDenied()
+                else:
+                    try:
+                        # Domain denials roll back callback work; known-member
+                        # authorization denials never execute it. Both retain
+                        # actual actor attribution and required denied audit.
+                        with conn.transaction():
+                            result = operation(conn, actor)
+                    except InventoryFault as exc:
+                        failure = exc
                 audit_type, audit_target = resource_type, target
                 if isinstance(result, dict) and "resource_id" in result:
                     audit_type, audit_target = "resource", result["resource_id"]
                 digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() if payload is not None else None
                 conn.execute("INSERT INTO qascp.inventory_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
                              "authorization_version,action,resource_type,resource_id,outcome,correlation_id,input_version,payload_digest) "
-                             "VALUES (%s,%s,'1.0',%s,'user',%s,%s,%s,%s,%s,%s,%s,%s)",
-                             (tenant, str(uuid4()), actor, str(authorization), action, audit_type, audit_target,
+                             "VALUES (%s,%s,'1.0',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                             (tenant, str(uuid4()), actor, actor_type, str(authorization), action, audit_type, audit_target,
                               "denied" if failure else "succeeded", correlation,
                               str(payload["expected_version"]) if payload and "expected_version" in payload else None, digest))
         if failure:

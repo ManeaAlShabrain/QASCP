@@ -97,6 +97,34 @@ tests and the existing reviewed pinned closure are used. Collect updated artifac
 hashes/SBOM/scans and four separate fixed-source AI review dispositions. Keep all
 earlier rejected reports and failed tests; only a separate reviewer verifies fixes.
 
+## Preserved initial review and corrective work
+
+Initialsource32769e135f8c352542abad53038bed946e596f06/tree3110cd2c3d0aac0cc5979da29f31dd20a9fa27bb
+passed117foundation+39real integration tests and both bounded scans in
+[run46332012666](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46332012666).
+Separate security/final reviews nevertheless blocked acceptance: INV-SEC-01
+identified known-member permission/inactive/nonhuman denials bypassing audit;
+INV-FV-02/03 requested actual concurrent revocation and mutating-timeout evidence.
+Passing tests did not override these findings or approve this package.
+
+The correction records a known member's actual actor/type/authorization version,
+skips domain work, commits a required denied audit and only then returns403.
+Connector/system actor types are recorded truthfully when rejected; no human
+identity is invented. Unknown membership remains default-denied separately.
+Denied-audit storage failure returns503 rather than falsely reporting an audited
+ordinary denial. Tests14..16 correlate actual HTTPS denials and audit, observe a
+real PostgreSQL lock during concurrent ACL/source revocation, and verify every
+new mutation rolls back when audit fails. The deadline test now performs a real
+registry/domain/binding write before timing out and asserts all partial writes
+and audit are absent afterward. These fixes are READY FOR RE-REVIEW, never
+self-VERIFIED FIXED; updated supported execution/reviewer records remain required.
+
+كشفت المراجعة نقصًا في تدقيق رفض صلاحيات العضو المعروف، رغم نجاح التشغيل
+الأولي. يُسجّل التصحيح هوية المنفّذ ونوعه وإصداره الفعلي، ويمنع عمل المجال
+ثم يلتزم بتدقيق الرفض قبل الرد. فشل التدقيق يمنع ادعاء رفض عادي موثّق.
+وتختبر النسخة المصححة التعطيل المتزامن والتراجع عن كتابة فعلية عند انتهاء
+المهلة؛ تظل النتيجة للمراجع المنفصل والاختبارات الفعلية، وليست اعتمادًا ذاتيًا.
+
 ## النطاق الحالي
 
 الحزمة تضيف جردًا يدويًا ومصادر وصلاحيات على مستوى المصدر، مع معرّفات ثابتة

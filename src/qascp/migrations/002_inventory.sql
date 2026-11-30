@@ -46,7 +46,7 @@ CREATE TABLE qascp.source_binding (
 CREATE TABLE qascp.inventory_audit (
  tenant_id uuid NOT NULL REFERENCES qascp.tenant_profile, audit_event_id uuid NOT NULL,
  schema_version text NOT NULL CHECK(schema_version='1.0'), actor_id text NOT NULL CHECK(length(actor_id) BETWEEN 1 AND 256),
- actor_type text NOT NULL CHECK(actor_type IN ('user','workload')), authorization_version text NOT NULL,
+ actor_type text NOT NULL CHECK(actor_type IN ('user','workload','connector','system')), authorization_version text NOT NULL,
  action text NOT NULL CHECK(action IN ('inventory.authorize','inventory.source.create','inventory.source.update','inventory.access.update','inventory.sources.read','inventory.resources.read','inventory.resource.read','inventory.resource.create','inventory.resource.update')),
  resource_type text NOT NULL CHECK(resource_type IN ('membership','inventory_source','source_access','resource','tenant')),
  resource_id text NOT NULL, outcome text NOT NULL CHECK(outcome IN ('succeeded','denied')),
