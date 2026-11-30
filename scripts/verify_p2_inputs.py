@@ -23,7 +23,7 @@ def main():
                            "purl": f"pkg:pypi/{name}@{entry['version']}",
                            "hashes": [{"alg": "SHA-256", "content": entry["sha256"]}]})
     sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "serialNumber": "urn:uuid:"+str(uuid4()),
-            "version": 1, "metadata": {"component": {"type": "application", "name": "qascp-foundation-validation", "version": "0.1.0"}},
+            "version": 1, "metadata": {"component": {"type": "application", "name": "qascp-foundation-validation", "version": metadata.version("qascp-foundation")}},
             "components": components}
     Path(".p2-inputs.cdx.json").write_text(json.dumps(sbom, indent=2))
     wheel = next(Path(".p2-dist").glob("*.whl"))

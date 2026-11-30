@@ -5,6 +5,8 @@ No migration/provisioning operation is reachable through the HTTP application.
 """
 
 import os
+import hashlib
+import json
 from pathlib import Path
 from uuid import uuid4
 
@@ -68,6 +70,12 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
         conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_membership(uuid,text,text) TO {}").format(sql.Identifier(role)))
         conn.execute(sql.SQL("GRANT SELECT ON qascp.tenant_profile, qascp.membership TO {}").format(sql.Identifier(role)))
         conn.execute(sql.SQL("GRANT INSERT ON qascp.access_audit TO {}").format(sql.Identifier(role)))
+        # Schema001 remains a supported pre-upgrade state. No inventory
+        # capability exists until002 is installed; no automatic user promotion.
+        if conn.execute("SELECT to_regclass('qascp.inventory_source')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE ON qascp.inventory_source,qascp.inventory_acl,qascp.resource_registry,qascp.asset_record,qascp.identity_record,qascp.source_binding TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT INSERT ON qascp.inventory_audit TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_inventory_member(uuid,uuid) TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
@@ -81,6 +89,28 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
     return {"event_id": receipt[0], "correlation_id": receipt[1], "tenant_id": tenant}
 
 
+def authorize_inventory(admin_dsn, tenant, actor):
+    tls_dsn(admin_dsn)
+    uuid_text(tenant)
+    uuid_text(actor)
+    with psycopg.connect(admin_dsn) as conn:
+        row = conn.execute("SELECT permissions,authorization_version,active,actor_type FROM qascp.membership "
+                           "WHERE tenant_id=%s AND actor_id=%s FOR UPDATE", (tenant, actor)).fetchone()
+        if not row or not row[2] or row[3] != "user":
+            raise ValueError("Active human membership required")
+        permissions = sorted(set(row[0]) | {"inventory:read", "inventory:write", "inventory:admin"})
+        next_version = row[1]+int(permissions != sorted(row[0]))
+        conn.execute("UPDATE qascp.membership SET permissions=%s,authorization_version=%s WHERE tenant_id=%s AND actor_id=%s",
+                     (permissions, next_version, tenant, actor))
+        event, correlation = str(uuid4()), str(uuid4())
+        digest = hashlib.sha256(json.dumps({"actor_id": actor, "permissions": permissions}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        conn.execute("INSERT INTO qascp.inventory_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,authorization_version,"
+                     "action,resource_type,resource_id,outcome,correlation_id,input_version,payload_digest) "
+                     "VALUES (%s,%s,'1.0','db:'||session_user,'workload','inventory-operator-policy-0.1','inventory.authorize','membership',"
+                     "%s,'succeeded',%s,%s,%s)", (tenant, event, actor, correlation, str(next_version), digest))
+    return {"event_id": event, "correlation_id": correlation, "tenant_id": tenant, "actor_id": actor, "authorization_version": next_version}
+
+
 def main():
     import sys
     try:
@@ -92,8 +122,10 @@ def main():
             receipt = bootstrap(value["admin_dsn"], value["migrator_password"])
         elif sys.argv[1:] == ["provision"]:
             receipt = provision(value["admin_dsn"], **value["tenant"])
+        elif sys.argv[1:] == ["inventory-authorize"]:
+            receipt = authorize_inventory(value["admin_dsn"], **value["inventory_authorization"])
         else:
-            raise ValueError("Choose bootstrap or provision")
+            raise ValueError("Unknown operator action")
     except Exception:
         raise SystemExit("Operator action failed; inspect through restricted operator channel") from None
     import json

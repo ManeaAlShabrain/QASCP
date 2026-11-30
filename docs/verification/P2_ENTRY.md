@@ -1,5 +1,11 @@
 # P2 — Core security data platform entry
 
+Current2026-11-30: [V2-P2-01 internal acceptance](../governance/decisions/P2-PKG-01-ACCEPTANCE.md)
+records actual reply/merge at the fixed reviewed source. Continue with
+[V2-P2-02 inventory](P2_INVENTORY.md). P2 phase exit remains unapproved. Dated
+earlier first-package preparation below is preserved as history, not current
+claim that its tests/reviews remain unperformed.
+
 Active2026-11-27 after actual [P1 approval](../governance/decisions/P1-EXIT-001-APPROVAL.md)
 on4ece34ef1400068333e42bc34fd1c9fd887688de/treecbc8a3f69b20d387dbbabd42febb9024f0cced6f,
 merged separately in #49. P2 exit is **NOT APPROVED**.
@@ -9,7 +15,7 @@ P2-V01/02. [ADR-P2-001](../architecture/ADR-P2-001_TENANT_FOUNDATION.md)
 defines scope, provenance/alternatives, trusted tenant context, actual database
 roles, new foundation interface and mandatory tests before implementation.
 
-Current2026-11-29: FastAPI/OIDC/PostgreSQL code, migrations, original contracts,
+Historical2026-11-29 preparation: FastAPI/OIDC/PostgreSQL code, migrations, original contracts,
 installed-wheel tests and required CI are implemented in DraftPR50. Supported
 tests exposed and corrected test TLS and stalled-database waits; fifteen live
 integration tests subsequently passed. The image scan then rejected known

@@ -1,6 +1,7 @@
 """Role-bound tenant pools. Membership, authorized read and audit share one transaction."""
 
 from uuid import uuid4
+import time
 
 from psycopg import Connection
 from psycopg_pool import ConnectionPool
@@ -20,13 +21,18 @@ class BoundedConnection(Connection):
 
     def wait(self, gen, interval=0.1, timeout=None):
         try:
-            return super().wait(gen, interval=interval, timeout=min(timeout or 3, 3))
+            remaining = getattr(self, "operation_deadline", None)
+            remaining = remaining-time.monotonic() if remaining is not None else 3
+            if remaining <= 0:
+                raise TimeoutError("Database operation budget exceeded")
+            return super().wait(gen, interval=interval, timeout=min(timeout or 3, 3, remaining))
         except Exception:
             self.close()
             raise
 
 
 def reset_connection(conn):
+    conn.operation_deadline = None
     conn.rollback()
     conn.execute("RESET ROLE")
     conn.execute("RESET ALL")

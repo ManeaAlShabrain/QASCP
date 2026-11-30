@@ -21,11 +21,13 @@ tree. Approval, merge and checks are distinct records; no history is rewritten.
 
 [P2 entry record](P2_ENTRY.md).
 
-**P2: IN PROGRESS / not phase-approved.** First authorized package V2-P2-01:
-FastAPI foundation, real OIDC validation, PostgreSQL migrations and actual tenant/
-role/RLS/connection-reuse verification under P2-V01/02. Synthetic internal work
-only; customer data, production connection and later-phase exit remain prohibited.
-Dependency/interface adoption and actual test evidence must precede acceptance.
+**P2: IN PROGRESS / not phase-approved.** V2-P2-01 was accepted under
+[P2-PKG-01](../governance/decisions/P2-PKG-01-ACCEPTANCE.md), reviewed source3efc515,
+mergedPR50/e68e3f1 with the same tested tree. Current package V2-P2-02 adds
+[inventory, identity metadata and manual source bindings](P2_INVENTORY.md).
+Current-source supported tests/reviews and package acceptance remain required.
+Synthetic internal work only; customer data, production connection and later-phase
+exit remain prohibited. P2-V01/02 and cumulative checks continue to apply.
 
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
