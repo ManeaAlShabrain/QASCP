@@ -30,7 +30,7 @@ applicable obligations or AI-001's exact authorized human production decision.
 | Linguistic and source preparation | Read both full editions for actors/obligations/conditions/versions; inspect authoritative source/rights/applicability gaps without legal approval claims | /root/p1_bilingual_source_review; https://github.com/ManeaAlShabrain/QASCP/pull/48; 06-bilingual-corrected-candidate.md; b5702fd09083 |
 | Organization and requirements | Cross-check all 36 requirement rows, 19 packages, dependencies, authority, actual owners and decision records | /root/p1_org_requirements_review; https://github.com/ManeaAlShabrain/QASCP/pull/48; 07-organization-corrected-candidate.md; b5702fd09083 |
 | Final verification audit | Independently reproduce applicable checks and challenge preceding review conclusions on the fixed candidate | /root/p1_final_verification_review; https://github.com/ManeaAlShabrain/QASCP/pull/48; 08-final-corrected-candidate.md; b5702fd09083 |
-| Owner decision | Review reports, technical blockers, risk/architecture decisions and exact candidate; separately record scoped internal phase exit | Policy proposal approved only; phase exit pending |
+| Owner decision | Review reports, technical blockers, risk/architecture decisions and exact candidate; separately record scoped internal phase exit | P1 internal exit approved at4ece34ef under [P1-EXIT-001](decisions/P1-EXIT-001-APPROVAL.md); P2 package/exit remain pending |
 
 The four review slots MUST use separate conversations/review processes from the
 implementation and from each other. A reviewer MUST assess a fixed SHA/diff and

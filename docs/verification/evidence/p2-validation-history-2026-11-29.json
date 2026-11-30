@@ -1,0 +1,156 @@
+{
+  "date": "2026-11-29",
+  "scope": "Historical outcomes; not current candidate approval",
+  "iterations": [
+    {
+      "run": 46029667723,
+      "result": "FAILED",
+      "scope": "Download-only candidate discovery",
+      "cause": "Nested vendored METADATA confused root wheel metadata",
+      "fix": "Root-only metadata selection with two regressions"
+    },
+    {
+      "run": 46032435878,
+      "result": "FAILED",
+      "integration_tests": 0,
+      "cause": "Installed HTTPS setup failed; no application pass"
+    },
+    {
+      "run": 46032687077,
+      "result": "FAILED",
+      "integration_tests": 0,
+      "cause": "Installed HTTPS setup failed; bounded diagnostic retained",
+      "fix": "Strict RFC5280 test certificate extensions; TLS verification retained"
+    },
+    {
+      "run": 46205566577,
+      "result": "FAILED",
+      "integration_passed": 14,
+      "integration_total": 15,
+      "cause": "Paused DB request exceeded client timeout",
+      "fix": "Bounded Psycopg protocol waits and failed connection discard"
+    },
+    {
+      "run": 46205664650,
+      "source": "de43bab46d75fdef08b72b87aa96f6a627a9eef7",
+      "result": "FAILED",
+      "integration_passed": 15,
+      "integration_total": 15,
+      "image_high_critical_entries": 33,
+      "components": [
+        "libxml2 2.13.9-r2",
+        "gosu embedded Go1.24.6"
+      ],
+      "python_distribution_findings": 0,
+      "fix": "Signed libxml2 update and native UID/GID dropper; full scan still required"
+    },
+    {
+      "run": 46206483413,
+      "source": "6dc338e434967e64477ec0ac942b98c5d27664b0",
+      "result": "FAILED",
+      "integration_passed": 20,
+      "integration_total": 20,
+      "foundation_passed": 116,
+      "foundation_total": 117,
+      "image_high_critical_entries": 26,
+      "cause": "New linked records absent in copied required-file fixture; Go scan metadata persisted across same-layer symlink replacement",
+      "fix": "Expanded required inventory; separate removal layer before native replacement"
+    },
+    {
+      "run": 46206817479,
+      "source": "9008979b1bf610072bb08e36e770a42175f441b3",
+      "tree": "65d3265f78b39047a59692ce7cd5a2a234a8efef",
+      "tested_merge": "8062c0ed3b1834d699c264ab16cf9d17dcf8994e",
+      "result": "HIGH_CRITICAL_GATE_PASSED_WITH_LOWER_FINDINGS",
+      "foundation_passed": 117,
+      "integration_passed": 20,
+      "integration_total": 20,
+      "wheel_sha256": "9d5160c82b27a8940aeed8c8afc4c4af3c4f26855e43dc881c49f876bd5ec270",
+      "image_id": "sha256:68822b3e8e0a0d4f515fc0c410219c7063e834651787527db9273c4025f8cd94",
+      "python_distribution_findings": 0,
+      "image_high_critical_entries": 0,
+      "medium_entries": 6,
+      "low_entries": 4,
+      "unique_CVEs": 5,
+      "remaining_findings": [
+        {
+          "id": "CVE-2026-107496",
+          "package": "libcrypto3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-95691",
+          "package": "libcrypto3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-95692",
+          "package": "libcrypto3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-88822",
+          "package": "libcrypto3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "LOW"
+        },
+        {
+          "id": "CVE-2026-88823",
+          "package": "libcrypto3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "LOW"
+        },
+        {
+          "id": "CVE-2026-107496",
+          "package": "libssl3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-95691",
+          "package": "libssl3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-95692",
+          "package": "libssl3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "MEDIUM"
+        },
+        {
+          "id": "CVE-2026-88822",
+          "package": "libssl3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "LOW"
+        },
+        {
+          "id": "CVE-2026-88823",
+          "package": "libssl3",
+          "installed": "3.5.9-r0",
+          "fixed": "3.5.9-r1",
+          "severity": "LOW"
+        }
+      ],
+      "fix": "Available OpenSSL3.5.9-r1 updates discovered without installation in46207033151; current recipe adopts exact signed hashes before final retest"
+    }
+  ],
+  "limits": [
+    "Historical entries remain tied to original SHA/run. Passing High/Critical gate did not clear lower advisories.",
+    "Python distribution scans do not exhaust bundled client-native component vulnerability/rights coverage.",
+    "Local Windows full discovery52entries/46passed/6errors/0skips: missing jsonschema/OpenAPI and WinError1314symlink; no local Docker/PostgreSQL/runtime success.",
+    "No package/P2phase/enterprise/regulatory approval is generated by this history."
+  ]
+}

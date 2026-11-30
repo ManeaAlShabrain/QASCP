@@ -1,0 +1,54 @@
+{
+  "index_sha256": "bbba96da956403cb6149ee1a550e705b532aa2b0798613ad056802d2d7eb3a01",
+  "limits": "Downloaded only; apk must verify repository signatures before installation; not a vulnerability or legal clearance",
+  "packages": [
+    {
+      "declared_license": "MIT",
+      "dependencies": "so:libc.musl-x86_64.so.1 so:liblzma.so.5 so:libz.so.1",
+      "filename": "libxml2-2.13.9-r5.apk",
+      "name": "libxml2",
+      "origin": "libxml2",
+      "sha256": "b7d56295eab909875e724992b53ccc242fa792b40d682f303595f958a97b0224",
+      "upstream": "https://gitlab.gnome.org/GNOME/libxml2",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-2.13.9-r5.apk",
+      "version": "2.13.9-r5"
+    },
+    {
+      "declared_license": "MIT",
+      "dependencies": "so:libc.musl-x86_64.so.1",
+      "filename": "su-exec-0.3-r0.apk",
+      "name": "su-exec",
+      "origin": "su-exec",
+      "sha256": "4003163f58cd4a75df79973171d25e4912df4284d8bac9850ac267b58b969be5",
+      "upstream": "https://github.com/ncopa/su-exec",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/su-exec-0.3-r0.apk",
+      "version": "0.3-r0"
+    },
+    {
+      "declared_license": "Apache-2.0",
+      "dependencies": "so:libc.musl-x86_64.so.1",
+      "filename": "libcrypto3-3.5.9-r1.apk",
+      "name": "libcrypto3",
+      "origin": "openssl",
+      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720",
+      "upstream": "https://www.openssl.org/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk",
+      "version": "3.5.9-r1"
+    },
+    {
+      "declared_license": "Apache-2.0",
+      "dependencies": "libcrypto3=3.5.9-r1 so:libc.musl-x86_64.so.1 so:libcrypto.so.3",
+      "filename": "libssl3-3.5.9-r1.apk",
+      "name": "libssl3",
+      "origin": "openssl",
+      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7",
+      "upstream": "https://www.openssl.org/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk",
+      "version": "3.5.9-r1"
+    }
+  ],
+  "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/",
+  "source_sha": "be177e36a73cd3b803c1acc0924708857c63c7b4",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46207033151",
+  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/9008979b1bf610072bb08e36e770a42175f441b3/docs/verification/p2-image-patch-receipt.json"
+}

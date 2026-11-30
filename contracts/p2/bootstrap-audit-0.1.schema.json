@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qascp:foundation:bootstrap-audit:0.1",
+  "title": "Noncustomer database bootstrap security audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "actor_id",
+    "actor_type",
+    "authorization_version",
+    "action",
+    "scope",
+    "resource_type",
+    "resource_id",
+    "outcome",
+    "occurred_at",
+    "correlation_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actor_id": {
+      "type": "string",
+      "pattern": "^db:[A-Za-z0-9_]{1,63}$"
+    },
+    "actor_type": {
+      "const": "workload"
+    },
+    "authorization_version": {
+      "const": "operator-policy-0.1"
+    },
+    "action": {
+      "const": "platform.bootstrap"
+    },
+    "scope": {
+      "const": "noncustomer-bootstrap"
+    },
+    "resource_type": {
+      "const": "database"
+    },
+    "resource_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63
+    },
+    "outcome": {
+      "const": "succeeded"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}
