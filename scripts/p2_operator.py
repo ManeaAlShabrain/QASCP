@@ -81,6 +81,10 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
             conn.execute(sql.SQL("GRANT INSERT ON qascp.graph_snapshot_audit TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_graph_member(uuid,uuid) TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_graph_snapshot(uuid,uuid,uuid,text) TO {}").format(sql.Identifier(role)))
+        if conn.execute("SELECT to_regclass('qascp.graph_manual_observation')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.graph_manual_observation,qascp.graph_claim TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE ON qascp.graph_state TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT INSERT ON qascp.graph_audit TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
@@ -116,6 +120,30 @@ def authorize_inventory(admin_dsn, tenant, actor):
     return {"event_id": event, "correlation_id": correlation, "tenant_id": tenant, "actor_id": actor, "authorization_version": next_version}
 
 
+def authorize_graph(admin_dsn,tenant,actor,write=False):
+    tls_dsn(admin_dsn)
+    uuid_text(tenant)
+    uuid_text(actor)
+    if type(write) is not bool:
+        raise ValueError("Explicit Boolean graph write flag required")
+    with psycopg.connect(admin_dsn) as conn:
+        row=conn.execute("SELECT permissions,authorization_version,active,actor_type FROM qascp.membership "
+                         "WHERE tenant_id=%s AND actor_id=%s FOR UPDATE",(tenant,actor)).fetchone()
+        if not row or not row[2] or row[3]!="user":
+            raise ValueError("Active human membership required")
+        permissions=sorted(set(row[0])|{"graph:read"}|({"graph:write"} if write else set()))
+        version=row[1]+int(permissions!=sorted(row[0]))
+        conn.execute("UPDATE qascp.membership SET permissions=%s,authorization_version=%s WHERE tenant_id=%s AND actor_id=%s",
+                     (permissions,version,tenant,actor))
+        event,correlation=str(uuid4()),str(uuid4())
+        digest=hashlib.sha256(json.dumps({"actor_id":actor,"permissions":permissions},sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        conn.execute("INSERT INTO qascp.graph_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
+                     "authorization_version,action,resource_type,resource_id,outcome,correlation_id,payload_digest) "
+                     "VALUES (%s,%s,'1.0','db:'||session_user,'workload','graph-operator-policy-0.1','graph.authorize',"
+                     "'membership',%s,'succeeded',%s,%s)",(tenant,event,actor,correlation,digest))
+    return {"event_id":event,"correlation_id":correlation,"tenant_id":tenant,"actor_id":actor,"authorization_version":version}
+
+
 def main():
     import sys
     try:
@@ -129,6 +157,8 @@ def main():
             receipt = provision(value["admin_dsn"], **value["tenant"])
         elif sys.argv[1:] == ["inventory-authorize"]:
             receipt = authorize_inventory(value["admin_dsn"], **value["inventory_authorization"])
+        elif sys.argv[1:] == ["graph-authorize"]:
+            receipt = authorize_graph(value["admin_dsn"], **value["graph_authorization"])
         else:
             raise ValueError("Unknown operator action")
     except Exception:

@@ -222,7 +222,8 @@ class DurableGraphSnapshots(unittest.TestCase):
             before = conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
             members = conn.execute("SELECT tenant_id,actor_id,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall()
         receipt = migrate(lab.migrator)
-        self.assertEqual(receipt["applied_versions"],["003_graph_snapshots.sql"])
+        expected=sorted(p.name for p in files("qascp").joinpath("migrations").iterdir() if p.name not in {r[0] for r in before})
+        self.assertEqual(receipt["applied_versions"],expected)
         with psycopg.connect(lab.admin) as conn:
             after = conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
             self.assertEqual(after[:2],before)

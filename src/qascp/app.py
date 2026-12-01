@@ -81,4 +81,6 @@ def create_app():
 
     from .inventory_api import install_inventory_routes
     install_inventory_routes(app, identity, tenancy, error)
+    from .graph_api import install_graph_routes
+    install_graph_routes(app, identity, tenancy)
     return app

@@ -27,11 +27,12 @@ mergedPR50/e68e3f1 with the same tested tree. V2-P2-02 delivered
 [inventory, identity metadata and manual source bindings](P2_INVENTORY.md) in
 mergedPR51/b1f7fa2, reviewed45c5916 with159tests/fourAIreviews.
 Owner requested continuation after handoff; merge alone is not acceptance.
-Current V2-P2-03 starts with [typed traversal and cursor core](P2_GRAPH_CORE.md),
-not a mounted graph service. Actual graph HTTP/DB integration and current-source
-checks/reviews remain required before whole-package acceptance.
-The local [durable snapshot storage candidate](P2_GRAPH_STORAGE.md) adds storage
-and invalidation primitives; its PostgreSQL tests have not passed in this session.
+V2-P2-03 now continues from [typed traversal/cursors](P2_GRAPH_CORE.md) and merged
+PR53 [durable storage](P2_GRAPH_STORAGE.md) to an
+[authorized manual graph HTTPS candidate](P2_GRAPH_HTTP.md). Supported tests and
+separate reviews must cover the new exact source. Manual declaration intake does
+not complete connector intake/outbox or BANK-01. Package/phase acceptance remain
+pending.
 Synthetic internal work only; customer data, production connection and later-phase
 exit remain prohibited. P2-V01/02 and cumulative checks continue to apply.
 

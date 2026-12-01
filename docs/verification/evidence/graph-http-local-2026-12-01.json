@@ -1,0 +1,28 @@
+{
+  "record_version": "1.0",
+  "record_kind": "preparation-and-transport-recovery-status",
+  "phase": "P2",
+  "package": "V2-P2-03",
+  "decision": "Pending review",
+  "base_revision": "6bad9e076e8462ed7557a3719654e7d04b13fd49",
+  "base_tree": "9839f319440ca7fad0f2d496ff0237c95fe3d2a6",
+  "readiness": "Internal synthetic development candidate",
+  "historical_local_checks": {
+    "scope": "Earlier Windows working tree before execution transport was lost; not this reconstructed exact source",
+    "foundation": "exit0",
+    "targeted_core_lifecycle_codec_parser": "45 passed",
+    "full_suite_and_integration": "exit1; local missing dependencies/Windows privilege limitations were not skipped or passing",
+    "notes": "Full local command outputs were written in the unavailable environment and were not recovered as exact byte artifacts."
+  },
+  "reconstructed_candidate": {
+    "method": "Original source rebuilt from this conversation; existing tracked files edited against immutable GitHub base contents",
+    "local_execution": "UNAVAILABLE; no usable execution environment",
+    "supported_verification": "Pending exact-candidate GitHub Actions; record actual source/tested merge/tree/wheel/scan references in PR packet"
+  },
+  "limits": [
+    "Manual declarations are not verified original evidence or external completeness.",
+    "Connector intake/import/correction/retraction/outbox and BANK-01 remain pending.",
+    "Process-local cursor keys require one worker.",
+    "Four separate current-source AI reviews/owner package decision and later human acceptance are not claimed."
+  ]
+}
