@@ -88,6 +88,15 @@ authoring-time pending marker.
 
 ## Remaining work
 
+Implementation inspection correction after initial candidate098cb5f:
+that candidate hashed the original, unchanged bytes inside the domain service
+after request parsing. The revised adapter computes the authoritative digest
+immediately after receiving entity bytes, before JSON decoding/validation, and
+the domain independently checks that digest against the retained bytes. This
+matches the specified ordering without trusting a caller digest or changing
+any wire contract. Earlier CI outcomes retain their own source; fresh exact
+checks are mandatory for the corrected source.
+
 Delivery leases/acks and current worker authorization, consumer projection and
 receipts, canonical source resolution, correction/retraction semantics,
 retention/reconciliation and BANK-01 remain pending. Broker resilience is P3.

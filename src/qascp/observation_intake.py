@@ -22,11 +22,13 @@ class Intake:
     def __init__(self,tenancy):
         self.tenancy=tenancy
 
-    def accept(self,tenant,identity,value,raw,correlation):
+    def accept(self,tenant,identity,value,raw,correlation,received_digest):
         pool=self.tenancy.pools.get(tenant)
         if pool is None or type(identity) is not ConnectorCredential:
             raise AccessDenied()
-        digest=hashlib.sha256(raw).hexdigest()
+        if received_digest!=hashlib.sha256(raw).hexdigest():
+            raise ValueError("Received entity digest mismatch")
+        digest=received_digest
         failure,result=None,None
         with pool.connection(timeout=3) as conn:
             conn.operation_deadline=time.monotonic()+5

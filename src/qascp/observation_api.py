@@ -1,5 +1,6 @@
 """Selected OpenAPI0.2 observation intake; no evidence retrieval or projection."""
 import asyncio
+import hashlib
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -58,7 +59,9 @@ def install_observation_routes(app,oidc,tenancy):
                     raw.extend(chunk)
             if expected is not None and len(raw)!=expected:
                 raise IntakeFault(400,"invalid_request")
-            value=observation(strict_json(bytes(raw)))
+            raw=bytes(raw)
+            received_digest=hashlib.sha256(raw).hexdigest()
+            value=observation(strict_json(raw))
         except IdentityError:
             return error(request,401,"unauthorized")
         except IntakeFault as exc:
@@ -68,7 +71,7 @@ def install_observation_routes(app,oidc,tenancy):
         except Exception:
             return error(request,503,"service_unavailable")
         try:
-            result=await run_in_threadpool(intake.accept,tenant,identity,value,bytes(raw),request.state.correlation)
+            result=await run_in_threadpool(intake.accept,tenant,identity,value,raw,request.state.correlation,received_digest)
             return JSONResponse(result,status_code=200 if result["disposition"]=="duplicate" else 201)
         except AccessDenied:
             return error(request,403,"forbidden")
