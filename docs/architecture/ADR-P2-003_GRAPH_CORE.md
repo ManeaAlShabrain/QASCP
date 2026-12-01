@@ -61,6 +61,37 @@ original input. This correction introduces no contract version/identity change.
 
 ## Required integration before package acceptance
 
+### Continuation: bounded local snapshot lifecycle (2026-12-01)
+
+`graph_snapshots.Snapshots` now retains immutable typed snapshots within one
+process. Admission and invalidation share a lock: at most20 active snapshots per
+tenant across all principals,100 per process, and200000 node/edge/entry references
+in total. The reference count is an engineering admission bound, not a measured
+byte-memory limit. Capacity failure denies new admission; it never evicts another
+active snapshot. Reusing a live tenant/snapshot identity fails without replacement.
+Wall-clock expiry and a monotonic deadline prevent sliding expiry; a backwards
+or invalid clock clears the store and fails the affected operation.
+
+Lookup requires a newly derived scope matching tenant, principal and policy stamp.
+Trusted invalidation hooks retire a tenant, a principal, or every whole snapshot
+touching a node, edge or observation. Whole-snapshot invalidation preserves cursor
+semantics instead of silently removing rows. These are internal adapter hooks:
+the module neither authenticates callers nor subscribes to actual DB changes.
+The future adapter must coordinate authorization, deletion and audit atomically,
+and must never derive the current scope from cursor/public claims.
+
+This follows the existing process-local cursor profile without adopting new
+dependencies or contracts. Restart discards all snapshots. Multi-worker or
+durable storage, deployment-wide quotas, automatic DB invalidation and atomic
+audit remain undelivered. The alternative of labelling local locks as persistent
+quota enforcement would misstate the boundary. A shared PostgreSQL-backed adapter
+and its actual concurrent integration evidence remain required for acceptance.
+Applicable requirements remain PRD-01/06/10, SEC-001..005, ENG-001..003 and
+GOV-001..004; verification P2-V01/02. No earlier API, schema migration, handbook
+policy or acceptance threshold is changed. Existing HTTP/inventory paths remain
+unmodified. Unit tests and an extended installed-wheel test cover this slice;
+local execution evidence is in the [lifecycle record](../verification/P2_GRAPH_SNAPSHOTS.md).
+
 The trusted adapter must authenticate current membership and graph permission,
 derive a policy stamp covering membership/source/resource/provenance changes,
 apply real same-tenant DB/FK/RLS policy, validate observation references and

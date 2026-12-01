@@ -48,6 +48,16 @@ traversal, persistent snapshot quota/invalidation and atomic audit are not yet
 delivered. Existing foundation and inventory routes are unaffected. BANK-01,
 intake/outbox and bilingual command center remain pending. No P3 begins.
 
+2026-12-01 continuation: the [local snapshot lifecycle](P2_GRAPH_SNAPSHOTS.md)
+adds concurrency-safe per-process retention, tenant/principal/policy binding,
+expiry, bounded admission and explicit invalidation hooks. Persistent storage,
+automatic policy/DB change delivery and atomic audit remain adapter work.
+
+Further local continuation: [durable snapshot storage candidate](P2_GRAPH_STORAGE.md)
+implements migration003 and storage/invalidation/audit primitives. Real PostgreSQL
+execution, current-policy materialization and graph HTTP integration are still
+pending; this candidate does not retroactively complete the package.
+
 ## الحالة العربية
 
 هذه خطوة تنفيذ داخل P2 وليست إكمال حزمة الرسم البياني. اختبارات النواة

@@ -371,7 +371,8 @@ class InventoryUpgrade(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT tenant_id::text,actor_id::text,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall(), before)
             self.assertEqual(conn.execute("SELECT audit_event_id FROM public.qascp_migrations WHERE version='001_tenancy.sql'").fetchone()[0], original_event)
             self.assertEqual(conn.execute("SELECT count(*) FROM qascp.resource_registry").fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT count(*) FROM public.qascp_migrations").fetchone()[0], 2)
+            installed = sorted(p.name for p in files("qascp").joinpath("migrations").iterdir())
+            self.assertEqual([r[0] for r in conn.execute("SELECT version FROM public.qascp_migrations ORDER BY version")], installed)
         headers = {"Authorization": "Bearer "+lab.issuer.token(), "X-Tenant-ID": TENANTS[0]}
         self.assertEqual(lab.client.get("/api/v2/inventory/sources", headers=headers).status_code, 403)
         lab.operator.authorize_inventory(lab.admin, TENANTS[0], ACTOR)

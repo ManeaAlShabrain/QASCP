@@ -30,6 +30,8 @@ Owner requested continuation after handoff; merge alone is not acceptance.
 Current V2-P2-03 starts with [typed traversal and cursor core](P2_GRAPH_CORE.md),
 not a mounted graph service. Actual graph HTTP/DB integration and current-source
 checks/reviews remain required before whole-package acceptance.
+The local [durable snapshot storage candidate](P2_GRAPH_STORAGE.md) adds storage
+and invalidation primitives; its PostgreSQL tests have not passed in this session.
 Synthetic internal work only; customer data, production connection and later-phase
 exit remain prohibited. P2-V01/02 and cumulative checks continue to apply.
 
