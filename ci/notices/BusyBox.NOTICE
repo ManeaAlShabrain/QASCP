@@ -1,0 +1,18 @@
+QASCP test image: existing BusyBox package security revision
+
+Components: busybox, busybox-binsh, ssl_client, Alpine1.37.0-r32.
+Declared license: GPL-2.0-only (official Alpine package/index metadata).
+Upstream: https://busybox.net/
+Corresponding upstream release: https://busybox.net/downloads/busybox-1.37.0.tar.bz2
+Distribution recipe/patches: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.24-stable/main/busybox
+Reviewed recipe mirror: https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/busybox/APKBUILD
+
+The PostgreSQL base image already contains these GPL-2.0-only components.
+This change installs their official distribution security revision with frozen
+hashes and normal APK signature verification. No BusyBox source/patch is copied
+into QASCP's application implementation. Existing base-image notices remain.
+This original notice records provenance/use and does not replace upstream
+license terms or represent legal clearance. The image is built for isolated
+internal synthetic CI; no image binary is added to this repository or the
+delivered Python wheel. External redistribution/enterprise/client use requires
+its separate rights review and fulfillment of applicable source/notice terms.

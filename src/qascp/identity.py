@@ -25,6 +25,13 @@ class Identity:
     subject: str
 
 
+@dataclass(frozen=True)
+class ConnectorCredential:
+    issuer: str
+    subject: str
+    expires_at: int
+
+
 class OIDC:
     def __init__(self, issuer, audience, ca=None):
         self.issuer, self.audience = issuer, audience
@@ -69,6 +76,12 @@ class OIDC:
         self.keys, self.expires = keys, time.monotonic() + 60
 
     def verify(self, token):
+        return self._verify(token, connector=False)
+
+    def verify_connector(self, token):
+        return self._verify(token, connector=True)
+
+    def _verify(self, token, *, connector):
         try:
             if not isinstance(token, str) or len(token) > 16384:
                 raise IdentityError("Token size rejected")
@@ -91,9 +104,11 @@ class OIDC:
             if (not isinstance(subject, str) or not 1 <= len(subject) <= 256
                     or any(ord(c) < 32 for c in subject)
                     or claims["exp"] <= claims["iat"] or claims["exp"] - claims["iat"] > 3600
-                    or not isinstance(claims.get("amr"), list) or "mfa" not in claims["amr"]):
+                    or (not connector and (not isinstance(claims.get("amr"), list) or "mfa" not in claims["amr"]))
+                    or (connector and claims["exp"] <= time.time())):
                 raise IdentityError("Identity claims rejected")
             kid = header["kid"]
+            subject.encode("utf-8", errors="strict")
             deadline = time.monotonic()+3
             # Verified, unexpired cached keys do not wait behind a slow refresh.
             key = self.keys.get(kid) if time.monotonic() < self.expires else None
@@ -116,6 +131,8 @@ class OIDC:
             jwt.decode(token, key, algorithms=["RS256"], issuer=self.issuer,
                        audience=self.audience, leeway=30,
                        options={"require": ["iss", "aud", "sub", "exp", "iat"]})
+            if connector:
+                return ConnectorCredential(self.issuer, subject, claims["exp"])
             return Identity(self.issuer, subject)
         except Exception:
             # Network, parser, TLS and cryptographic failures share a closed boundary.

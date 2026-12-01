@@ -291,7 +291,7 @@ class ManualGraphHTTPS(unittest.TestCase):
         with psycopg.connect(lab.admin) as conn:
             before={table:conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall() for table in tables}
             history=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
-        self.assertEqual(migrate(lab.migrator)["applied_versions"],["005_manual_outbox.sql"])
+        self.assertEqual(migrate(lab.migrator)["applied_versions"],["005_manual_outbox.sql","006_connector_intake.sql"])
         with psycopg.connect(lab.admin) as conn:
             for table in tables:
                 self.assertEqual(conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall(),before[table])
@@ -611,7 +611,7 @@ class ManualGraphHTTPS(unittest.TestCase):
             before=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
             members=conn.execute("SELECT tenant_id,actor_id,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall()
         receipt=migrate(lab.migrator)
-        self.assertEqual(receipt["applied_versions"],["004_manual_graph.sql","005_manual_outbox.sql"])
+        self.assertEqual(receipt["applied_versions"],["004_manual_graph.sql","005_manual_outbox.sql","006_connector_intake.sql"])
         with psycopg.connect(lab.admin) as conn:
             self.assertEqual(conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()[:3],before)
             self.assertEqual(conn.execute("SELECT tenant_id,actor_id,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall(),members)

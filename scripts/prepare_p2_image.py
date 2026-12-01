@@ -16,7 +16,7 @@ def main():
     folder.mkdir()
     for package in receipt["packages"]:
         filename = package["filename"]
-        if (not re.fullmatch(r"[a-z0-9][a-z0-9.+-]+\.apk", filename)
+        if (not re.fullmatch(r"[a-z0-9][a-z0-9._+-]+\.apk", filename)
                 or package["url"] != "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/"+filename):
             raise ValueError("Unapproved image input origin")
         with urlopen(package["url"], timeout=20) as response:
@@ -25,6 +25,8 @@ def main():
             raise ValueError("Image input integrity rejected")
         (folder/filename).write_bytes(body)
     for notice in (root/"ci/notices").glob("*.LICENSE"):
+        shutil.copyfile(notice, folder/notice.name)
+    for notice in (root/"ci/notices").glob("*.NOTICE"):
         shutil.copyfile(notice, folder/notice.name)
     subprocess.run(["docker", "build", "--network=none", "--iidfile", str(root/".p2-image.id"),
                     "--file", str(root/"ci/postgres-test.Dockerfile"), str(folder)], check=True, timeout=180)
