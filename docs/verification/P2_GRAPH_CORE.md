@@ -65,3 +65,7 @@ pending; this candidate does not retroactively complete the package.
 HTTP أو عزل بيانات قاعدة فعلية أو وجود الملاحظات المشار إليها. تبقى طبقة
 الربط والتحقق الحالي من الصلاحيات واللقطات والتدقيق واختبارات التكامل
 مطلوبة قبل قبول V2-P2-03. لم تُعتمد المرحلة P2 ولم يبدأ P3.
+
+2026-12-01 next candidate: [manual graph HTTPS](P2_GRAPH_HTTP.md) adds an explicit
+manual producer and current-policy snapshot adapter. Earlier dated core/storage
+evidence retains its original scope; current-source tests/reviews remain required.
