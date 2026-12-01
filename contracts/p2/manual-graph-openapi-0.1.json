@@ -213,20 +213,20 @@
           "observed_at": {
             "type": "string",
             "format": "date-time",
-            "pattern": "Z$",
-            "maxLength": 40
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?Z$",
+            "maxLength": 27
           },
           "valid_from": {
             "type": "string",
             "format": "date-time",
-            "pattern": "Z$",
-            "maxLength": 40
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?Z$",
+            "maxLength": 27
           },
           "valid_to": {
             "type": "string",
             "format": "date-time",
-            "pattern": "Z$",
-            "maxLength": 40
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?Z$",
+            "maxLength": 27
           },
           "qualifier": {
             "enum": [

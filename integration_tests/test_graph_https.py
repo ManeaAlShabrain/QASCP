@@ -295,6 +295,10 @@ class ManualGraphHTTPS(unittest.TestCase):
         invalid=json.loads(raw)
         invalid["actor_id"]=ACTOR
         self.assertEqual(self.post(json.dumps(invalid).encode()).status_code,400)
+        for bad_time in ("2026-12-01X00:00:00Z","20261201T000000Z","2026-12-01T00:00:00.1234567Z"):
+            invalid_time=json.loads(raw)
+            invalid_time["observed_at"]=bad_time
+            self.assertEqual(self.post(json.dumps(invalid_time).encode()).status_code,400)
         self.assertEqual(self.post(self.command(source,right,left)).status_code,400)
         self.assertEqual(self.post(b" "*16385).status_code,413)
         self.assertEqual(self.lab.client.request("GET",url,headers=self.headers(),content=b"{}").status_code,400)
@@ -327,7 +331,7 @@ class ManualGraphHTTPS(unittest.TestCase):
     def test_12_graph_read_locks_serialize_actual_acl_revocation(self):
         source,root,_,_,_=self.chain()
         self.grant(source,["read"])
-        self.admin("CREATE FUNCTION qascp.test_pause_graph_read() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.action='graph.neighborhood.read' THEN PERFORM pg_advisory_xact_lock(51783109); END IF; RETURN NEW; END $")
+        self.admin("CREATE FUNCTION qascp.test_pause_graph_read() RETURNS trigger LANGUAGE plpgsql AS $graph_test$ BEGIN IF NEW.action='graph.neighborhood.read' THEN PERFORM pg_advisory_xact_lock(51783109); END IF; RETURN NEW; END $graph_test$")
         self.admin("CREATE TRIGGER test_pause_graph_read BEFORE INSERT ON qascp.graph_audit FOR EACH ROW EXECUTE FUNCTION qascp.test_pause_graph_read()")
         try:
             with psycopg.connect(self.lab.admin,autocommit=True) as blocker:

@@ -11,7 +11,10 @@ current-only neighborhood GET. Frozen observation/connector import contracts
 remain unmounted. A manual statement is an explicitly attributed human claim,
 not verified connector/original evidence. Current active human graph:write,
 source read/write and endpoint source read permissions are mandatory. Relation,
-qualifier, confidence, UUID endpoints and validity are explicit. Names and
+qualifier, confidence, UUID endpoints and validity are explicit. The manual UTC
+profile requires extended calendar/time syntax, uppercase T/Z and at most six
+fractional digits; runtime and contract reject alternate ISO forms/precision.
+Names and
 identity metadata do not infer relationships or grant login permissions.
 
 Migration004 stores original entity octets/SHA-256, actor/source, observation and

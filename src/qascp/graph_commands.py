@@ -5,7 +5,7 @@ import re
 from .graph_core import Query, uuid
 
 def utc(value):
-    if type(value) is not str or len(value)>40 or not value.endswith("Z"):
+    if type(value) is not str or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z",value) is None:
         raise ValueError("UTC-Z instant required")
     result=datetime.fromisoformat(value)
     if result.tzinfo != timezone.utc:

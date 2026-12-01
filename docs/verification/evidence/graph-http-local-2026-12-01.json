@@ -17,12 +17,39 @@
   "reconstructed_candidate": {
     "method": "Original source rebuilt from this conversation; existing tracked files edited against immutable GitHub base contents",
     "local_execution": "UNAVAILABLE; no usable execution environment",
-    "supported_verification": "Pending exact-candidate GitHub Actions; record actual source/tested merge/tree/wheel/scan references in PR packet"
+    "supported_verification": "Corrected exact-source CI pending; earlier failed candidate and all required failures retained above. Final PR packet must identify actual source, tested merge/tree, checks and wheel."
   },
   "limits": [
     "Manual declarations are not verified original evidence or external completeness.",
     "Connector intake/import/correction/retraction/outbox and BANK-01 remain pending.",
     "Process-local cursor keys require one worker.",
     "Four separate current-source AI reviews/owner package decision and later human acceptance are not claimed."
-  ]
+  ],
+  "candidate_history": [
+    {
+      "source_head": "31bb283e733c380cf68f71edac45b29f8cffdc7d",
+      "tree": "d8bb442599ee1c17f6feb8fbee6f80bbe4461727",
+      "run_id": 46562784393,
+      "run_url": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46562784393",
+      "foundation": {
+        "job_id": 142354209825,
+        "conclusion": "success"
+      },
+      "integration": {
+        "job_id": 142354209469,
+        "tests": 67,
+        "passed": 66,
+        "errors": 1,
+        "failures": 0,
+        "conclusion": "failure"
+      },
+      "gate": {
+        "job_id": 142355112951,
+        "conclusion": "failure"
+      },
+      "finding": "The graph read/ACL concurrency probe failed before exercise: its SQL function body had single dollar delimiters. The preparation-time JavaScript replacement string reduced literal $$ to $. This is a test-harness quoting defect, not a passed concurrency test.",
+      "disposition": "Corrected probe to explicit $graph_test$ tagged delimiters with literal-return replacement. The actual blocking/read/revocation test and application timeout assertions are retained."
+    }
+  ],
+  "code_inspection_correction": "Manual UTC parser delegated syntax to datetime.fromisoformat without an explicit RFC3339 microsecond-profile grammar. Added matching runtime/schema extended uppercase T/Z grammar and max6 fractional digits; expanded unit and actual HTTPS invalid-time tests. No frozen contract changed."
 }

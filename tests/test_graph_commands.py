@@ -34,7 +34,9 @@ class GraphCommandTests(unittest.TestCase):
         for field,bad in (("source_id",self.value["source_id"]+"X"),("source_claim_id"," other "),
                           ("source_claim_id","\u200bhidden"),("source_claim_id","x"*257),
                           ("observed_at","2026-12-01T00:00:00+00:00"),("valid_from","2026-12-01"),
-                          ("valid_to","2026-11-30T00:00:00Z")):
+                          ("valid_to","2026-11-30T00:00:00Z"),
+                          ("observed_at","2026-12-01X00:00:00Z"),("valid_from","20261201T000000Z"),
+                          ("valid_from","2026-12-01T00:00:00.1234567Z")):
             with self.assertRaises(ValueError):
                 manual_claim({**self.value,field:bad})
     def test_query_normalization_and_prohibited_history(self):
