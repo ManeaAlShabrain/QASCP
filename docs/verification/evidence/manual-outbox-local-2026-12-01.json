@@ -1,0 +1,121 @@
+{
+  "record_kind": "prepublication-windows-preparation",
+  "readiness": "internal synthetic development only",
+  "decision": "pending separate review",
+  "base": "34959bf959fe7951e6882bcb69453ab8f3e857fe",
+  "checks": {
+    "environment": {
+      "platform": "win32",
+      "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]"
+    },
+    "base": "34959bf959fe7951e6882bcb69453ab8f3e857fe",
+    "checks": [
+      {
+        "name": "foundation",
+        "command": [
+          "C:\\Python314\\python.exe",
+          "scripts/verify_foundation.py"
+        ],
+        "exit_code": 0,
+        "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-outbox-local-foundation-20261201.log",
+        "tail": [
+          "Foundation verified: required files, links, structural bilingual parity, governance and product requirement mappings, backlog references, and evidence references.",
+          ""
+        ],
+        "diagnostics": []
+      },
+      {
+        "name": "openapi",
+        "command": [
+          "C:\\Python314\\python.exe",
+          "scripts/verify_openapi_contracts.py"
+        ],
+        "exit_code": 1,
+        "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-outbox-local-openapi-20261201.log",
+        "tail": [
+          "  File \"C:\\Users\\manem\\Desktop\\QASCP\\p2-ingestion-20261201\\scripts\\verify_openapi_contracts.py\", line 127, in validate_all_documents",
+          "    result = validate_document(path, source)",
+          "  File \"C:\\Users\\manem\\Desktop\\QASCP\\p2-ingestion-20261201\\scripts\\verify_openapi_contracts.py\", line 112, in validate_document",
+          "    from openapi_spec_validator import OpenAPIV31SpecValidator",
+          "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+        ],
+        "diagnostics": [
+          "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+        ]
+      },
+      {
+        "name": "unit",
+        "command": [
+          "C:\\Python314\\python.exe",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-v"
+        ],
+        "exit_code": 1,
+        "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-outbox-local-unit-20261201.log",
+        "tail": [
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 97 tests in 50.626s",
+          "",
+          "FAILED (errors=6)"
+        ],
+        "diagnostics": [
+          "ERROR: test_graph_boundary_contracts (unittest.loader._FailedTest.test_graph_boundary_contracts)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_graph_import_contracts (unittest.loader._FailedTest.test_graph_import_contracts)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_graph_record_contracts (unittest.loader._FailedTest.test_graph_record_contracts)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_openapi_contracts (unittest.loader._FailedTest.test_openapi_contracts)",
+          "ModuleNotFoundError: No module named 'openapi_spec_validator'",
+          "ERROR: test_security_contracts (unittest.loader._FailedTest.test_security_contracts)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_out_of_scope_symlink (test_verify_foundation.FoundationVerifierTests.test_out_of_scope_symlink)",
+          "OSError: [WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\manem\\\\Desktop\\\\QASCP\\\\p2-ingestion-20261201\\\\docs\\\\governance\\\\ENGINEERING_GOVERNANCE.ar.md' -> 'C:\\\\Users\\\\manem\\\\AppData\\\\Local\\\\Temp\\\\tmpwr0ih540\\\\docs\\\\governance\\\\ENGINEERING_GOVERNANCE.ar.md'"
+        ]
+      },
+      {
+        "name": "integration",
+        "command": [
+          "C:\\Python314\\python.exe",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "integration_tests",
+          "-v"
+        ],
+        "exit_code": 1,
+        "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-outbox-local-integration-20261201.log",
+        "tail": [
+          "",
+          "----------------------------------------------------------------------",
+          "Ran 5 tests in 0.001s",
+          "",
+          "FAILED (errors=5)"
+        ],
+        "diagnostics": [
+          "ERROR: test_graph_artifact (unittest.loader._FailedTest.test_graph_artifact)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_graph_https (unittest.loader._FailedTest.test_graph_https)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_graph_snapshot_db (unittest.loader._FailedTest.test_graph_snapshot_db)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_inventory (unittest.loader._FailedTest.test_inventory)",
+          "ModuleNotFoundError: No module named 'jsonschema'",
+          "ERROR: test_tenant_foundation (unittest.loader._FailedTest.test_tenant_foundation)",
+          "ModuleNotFoundError: No module named 'jwt'"
+        ]
+      }
+    ],
+    "syntax": "passed",
+    "supported_platform": "GitHub CI pending; Windows preparation is not supported-platform integration proof"
+  },
+  "supported_candidate_ci": "Pending at authoring; subsequent exact-source CI is bound in the PR packet.",
+  "source_method": "315 base blobs verified against immutable GitHub manifest; edits made in an isolated directory; earlier working copy preserved.",
+  "scope": "V2-P2-04 atomic manual producer capture only; no dispatcher, connector intake, consumer or phase acceptance."
+}

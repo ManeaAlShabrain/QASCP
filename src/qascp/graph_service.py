@@ -158,6 +158,12 @@ class Graph:
                 conn.execute("INSERT INTO qascp.graph_claim VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                              (tenant,claim,value["source_id"],observation,wanted[0],kinds[wanted[0]],wanted[1],kinds[wanted[1]],
                               value["relation"],value.get("qualifier"),value["confidence"],value["valid_from"],value["valid_to"],now))
+                captured=conn.execute("SELECT event_id FROM qascp.outbox_event WHERE tenant_id=%s "
+                                      "AND aggregate_id=%s AND observation_id=%s AND payload_digest=%s "
+                                      "AND original_audit_event_id=%s AND correlation_id=%s",
+                                      (tenant,claim,observation,digest,context["event"],correlation)).fetchone()
+                if captured is None:
+                    raise GraphError("Required outbox capture is missing")
                 conn.execute("INSERT INTO qascp.graph_state VALUES (%s,%s,1,%s) ON CONFLICT(tenant_id) DO UPDATE "
                              "SET commit_position=graph_state.commit_position+1,last_audit_event_id=EXCLUDED.last_audit_event_id",
                              (tenant,str(uuid4()),context["event"]))
