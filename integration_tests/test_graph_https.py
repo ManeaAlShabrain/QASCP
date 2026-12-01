@@ -414,10 +414,66 @@ class ManualGraphHTTPS(unittest.TestCase):
         self.assertEqual(lab.request().status_code,200)
         self.assertEqual(migrate(lab.migrator)["applied_versions"],[])
         self.assertEqual(lab.client.get("/api/v2/inventory/resources/"+asset,headers=headers).status_code,200)
-        uninitialized=lab.client.get(f"/api/v2/graph/nodes/{asset}/neighbors",headers=headers)
-        self.assertEqual(uninitialized.status_code,503,uninitialized.text)
-        self.assertEqual(uninitialized.json()["code"],"projection_unavailable")
+        with psycopg.connect(lab.admin) as conn:
+            conn.execute("INSERT INTO qascp.membership VALUES(%s,%s,%s,'graph-reader','user',true,1,ARRAY['tenancy:read'])",
+                         (TENANTS[0],READER,lab.issuer.url))
+        lab.operator.authorize_graph(lab.admin,TENANTS[0],READER,write=False)
+        granted=lab.client.put(f"/api/v2/inventory/sources/{source}/access/{READER}",headers=headers,
+                               json={"schema_version":"0.1","expected_version":0,"permissions":["read"],"active":True})
+        self.assertEqual(granted.status_code,200,granted.text)
+        reader_headers={"Authorization":"Bearer "+lab.issuer.token(sub="graph-reader"),"X-Tenant-ID":TENANTS[0]}
+        first=lab.client.get(f"/api/v2/graph/nodes/{asset}/neighbors",headers=reader_headers)
+        self.assertEqual(first.status_code,200,first.text)
+        first_page=first.json()
+        jsonschema.Draft202012Validator(self.page_schema,format_checker=jsonschema.FormatChecker()).validate(first_page)
+        self.assertEqual(first_page["nodes"],[{"id":asset,"kind":"asset"}])
+        self.assertEqual(first_page["edges"],[])
+        self.assertEqual(first_page["snapshot"]["projection_state"],"unknown")
+        with psycopg.connect(lab.admin) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.graph_manual_observation").fetchone()[0],0)
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.graph_claim").fetchone()[0],0)
+            initialization=conn.execute("SELECT s.commit_position,a.action,a.actor_id,a.actor_type,a.outcome "
+                                        "FROM qascp.graph_state s JOIN qascp.graph_audit a "
+                                        "ON a.tenant_id=s.tenant_id AND a.audit_event_id=s.last_audit_event_id "
+                                        "WHERE s.tenant_id=%s",(TENANTS[0],)).fetchone()
+            self.assertEqual(initialization,(0,"graph.neighborhood.read",READER,"user","succeeded"))
         lab.operator.authorize_graph(lab.admin,TENANTS[0],ACTOR,write=True)
+        hidden=lab.client.post("/api/v2/inventory/sources",headers=headers,
+                               json={"schema_version":"0.1","display_name":"Synthetic hidden manual provenance"})
+        self.assertEqual(hidden.status_code,201,hidden.text)
+        hidden_source=hidden.json()["source_id"]
+        hidden_ids=[]
+        for key,data in (("hidden-asset",ASSET),("hidden-identity",IDENTITY)):
+            hidden_resource=lab.client.post(f"/api/v2/inventory/sources/{hidden_source}/resources",headers=headers,
+                                            json={"schema_version":"0.1","source_record_id":key,"resource":data})
+            self.assertEqual(hidden_resource.status_code,201,hidden_resource.text)
+            hidden_ids.append(hidden_resource.json()["resource_id"])
+        hidden_raw=self.command(hidden_source,*hidden_ids)
+        hidden_fact=lab.client.post("/api/v2/graph/manual-claims",
+                                    headers={**headers,"Content-Type":"application/json"},content=hidden_raw)
+        self.assertEqual(hidden_fact.status_code,201,hidden_fact.text)
+        again=lab.client.get(f"/api/v2/graph/nodes/{asset}/neighbors",headers=reader_headers)
+        self.assertEqual(again.status_code,first.status_code,again.text)
+        next_page=again.json()
+        jsonschema.Draft202012Validator(self.page_schema,format_checker=jsonschema.FormatChecker()).validate(next_page)
+        for field in ("tenant_id","root_id","nodes","edges","truncated"):
+            self.assertEqual(next_page[field],first_page[field])
+        for field in ("projection_state","generation_id"):
+            self.assertEqual(next_page["snapshot"][field],first_page["snapshot"][field])
+        public_before=json.loads(first.text)
+        public_after=json.loads(again.text)
+        for page in (public_before,public_after):
+            for field in ("snapshot_id","knowledge_cutoff","valid_at","expires_at"):
+                del page["snapshot"][field]
+        # Compare the entire wire response, including any future schema-allowed
+        # optional fields. Only the four named fresh snapshot fields may vary.
+        self.assertEqual(public_after,public_before)
+        self.assertNotIn("next_cursor",first_page)
+        self.assertNotIn("next_cursor",next_page)
+        self.assertNotIn(hidden_fact.json()["claim_id"],again.text)
+        self.assertNotIn(hidden_fact.json()["observation_id"],again.text)
+        with psycopg.connect(lab.admin) as conn:
+            self.assertEqual(conn.execute("SELECT commit_position FROM qascp.graph_state WHERE tenant_id=%s",(TENANTS[0],)).fetchone()[0],1)
         created=lab.client.post(f"/api/v2/inventory/sources/{source}/resources",headers=headers,
                                 json={"schema_version":"0.1","source_record_id":"post004-identity","resource":IDENTITY})
         self.assertEqual(created.status_code,201,created.text)

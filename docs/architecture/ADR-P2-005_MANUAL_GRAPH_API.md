@@ -30,9 +30,24 @@ no automatic promotions or nonhuman manual assertions are permitted.
 
 HTTP authenticates existing OIDC; each operation locks current server membership
 then current visible source/ACL rows in source-ID order. Authorization precedes
-selection, counts and bounds. Root absent/invisible uses one404. Uninitialized
-manual projection uses503, not complete-empty. Manual pages retain unknown
+selection, counts and bounds. Root absent/invisible uses one404. An authorized
+existing root with zero visible claims returns200 with only its root and unknown
+projection state, independent of hidden-source claim existence. After current
+root authorization, a cold projection is initialized at position zero in the
+read transaction; a deferred FK binds its actual successful human read audit.
+The tenant generation is server-random and remains stable when the first actual
+manual assertion advances zero to one. Actual observation/claim rows continue
+to come exclusively from authorized manual assertions. Pages retain unknown
 projection state and make no external-source completeness claim.
+
+This supersedes the initial candidate's503-on-uninitialized choice. That choice
+made authorized read status depend on whether inaccessible sources had a claim,
+violating resource noninterference despite preselection filtering. The correction
+initializes auditable metadata without querying/counting hidden domain rows.
+A fresh-DB real HTTPS test compares the same read-only principal/root before and
+after an unrelated hidden-source assertion: identical status, authorized graph
+and projection generation/state, with absent cursors/hidden IDs. Only random
+snapshot identities and newly selected time/expiry are allowed to differ.
 
 A SHA-256 policy stamp covers actual membership authorization version/permissions
 and current visible source/ACL revisions/permissions. SQL joins filter endpoint

@@ -23,7 +23,9 @@ candidate. Exact candidate CI/artifact/current-review references belong in its P
 - GET /api/v2/graph/nodes/{node_id}/neighbors: selected graph0.2 current-only
   profile. Page AND error shapes match frozen contracts. Each page rechecks
   membership graph:read, source ACL and real resource/observation provenance.
-  Root absent/invisible uses404; uninitialized projection503; history selectors400.
+  Root absent/invisible uses404; historical selectors400. With zero visible
+  claims an authorized existing root returns200 with only that root and unknown
+  projection state, independently of hidden facts or previous initialization.
   Projection state stays unknown, without an external-source completeness claim.
 - Offline scripts/p2_operator.py graph-authorize reads private0600
   QASCP_OPERATOR_FILE: admin_dsn plus graph_authorization containing tenant,
@@ -50,8 +52,13 @@ inner HMAC authenticates before JSON parse and binds actual trusted state.
 Keys remain process-local: one-worker internal profile. Shared-worker key
 distribution remains pending. Existing depth/page/node/edge/TTL/quota/compute
 bounds and five-second total DB operation budget remain. Complete initial pages
-need no retained continuation; truncated pages do. Audit failure or unknown
-commit never emits success or a partially complete result.
+need no retained continuation; truncated pages do. An authorized cold read
+initializes only a zero graph position and stable server-random generation.
+The deferred audit FK records the actual human read responsible for that
+metadata creation. Original observations and claims remain exclusive to real
+authorized assertions; the fresh-DB test verifies their tables are empty after
+zero initialization. Subsequent reads do not update this position/audit link.
+Audit failure or unknown commit never emits success or a partially complete result.
 
 This is a manual producer/reader slice, not connector intake/import, correction/
 retraction, outbox, BANK-01 completion, enterprise acceptance or production access.
@@ -66,7 +73,8 @@ and reauthorization; tenant keys/endpoints/cursors; hidden intermediaries and
 provenance; tamper/query/actor/retired state; frozen append; audit rollback;
 known-member/nonhuman denials; actual operator CLI; strict JSON/auth/history/body
 guards; DB FKs/privileges; real graph policy locks versus concurrent ACL revocation;
-nonempty schema003 upgrade preserving inventory/snapshot/permissions; concurrent
+nonempty schema003 upgrade preserving inventory/snapshot/permissions, followed by
+cold-read hidden-fact noninterference for a read-only principal; concurrent
 duplicate requests with exactly one fact/position advance.
 
 CI adds offline validation of the new contract, without weakening a dependency,

@@ -17,7 +17,7 @@
   "reconstructed_candidate": {
     "method": "Original source rebuilt from this conversation; existing tracked files edited against immutable GitHub base contents",
     "local_execution": "UNAVAILABLE; no usable execution environment",
-    "supported_verification": "Corrected exact-source CI pending; earlier failed candidate and all required failures retained above. Final PR packet must identify actual source, tested merge/tree, checks and wheel."
+    "supported_verification": "Privacy-corrected exact-source CI pending. Both earlier runs, including the failed probe and the green but privacy-affected source, retain their actual scope. Final PR packet must bind the new source/tested merge/tree/artifact and outcomes."
   },
   "limits": [
     "Manual declarations are not verified original evidence or external completeness.",
@@ -49,7 +49,42 @@
       },
       "finding": "The graph read/ACL concurrency probe failed before exercise: its SQL function body had single dollar delimiters. The preparation-time JavaScript replacement string reduced literal $$ to $. This is a test-harness quoting defect, not a passed concurrency test.",
       "disposition": "Corrected probe to explicit $graph_test$ tagged delimiters with literal-return replacement. The actual blocking/read/revocation test and application timeout assertions are retained."
+    },
+    {
+      "source_head": "21a5be89833eb9814f1614284819361bcb0acfe0",
+      "tree": "382a79da825762611b8f646d34c350175f6e8758",
+      "run_id": 46563350950,
+      "run_url": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46563350950",
+      "foundation": {
+        "job_id": 142356120427,
+        "tests": 162,
+        "conclusion": "success"
+      },
+      "integration": {
+        "job_id": 142356119942,
+        "tests": 67,
+        "errors": 0,
+        "failures": 0,
+        "conclusion": "success"
+      },
+      "gate": {
+        "job_id": 142357094404,
+        "conclusion": "success"
+      },
+      "limit": "A code-inspection resource-noninterference blocker was identified after this passing run. These results do not verify the new privacy correction or accept this source."
     }
   ],
-  "code_inspection_correction": "Manual UTC parser delegated syntax to datetime.fromisoformat without an explicit RFC3339 microsecond-profile grammar. Added matching runtime/schema extended uppercase T/Z grammar and max6 fractional digits; expanded unit and actual HTTPS invalid-time tests. No frozen contract changed."
+  "code_inspection_correction": "Manual UTC parser delegated syntax to datetime.fromisoformat without an explicit RFC3339 microsecond-profile grammar. Added matching runtime/schema extended uppercase T/Z grammar and max6 fractional digits; expanded unit and actual HTTPS invalid-time tests. No frozen contract changed.",
+  "resource_noninterference_correction": {
+    "finding_id": "MGRAPH-001",
+    "origin": "Implementer code inspection, not independent review",
+    "review_status": "READY FOR RE-REVIEW; not self-verified fixed",
+    "acceptance": "Mandatory resource noninterference blocker; no waiver or residual acceptance",
+    "affected_source": "31bb283e733c380cf68f71edac45b29f8cffdc7d and descendant21a5be89833eb9814f1614284819361bcb0acfe0",
+    "cause": "After current root authorization, source-blind tenant graph_state existence selected503 versus200. The state is created by any tenant claim, including claims in inaccessible sources. Thus a read-only actor with access to an unrelated root could infer hidden-source claim existence via status when the graph transitioned from globally empty to initialized.",
+    "evidence_limit": "The inference follows the actual conditional and writer; the prior real suite separately passed the503 cold-root assertion and200 hidden-filtered graph assertion, but did not compare the same actor/root across the hidden-only transition. No successful unauthorized payload access or controlled exploit execution is claimed.",
+    "implementation": "After authorization create graph_state position0 metadata with a deferred FK to the actual human read audit, ON CONFLICT DO NOTHING. Materialize from actual authorized SQL rows with unknown projection state. The first actual assertion advances0 to1 without replacing generation. No observation/claim is created by the read.",
+    "regression": "Extend the actual nonempty schema003 upgrade test's fresh DB. An explicitly granted graph:read principal, without graph:write or hidden-source ACL, queries an existing authorized root before any observations/claims. Assert200 root-only unknown state, zero domain rows and actual user read audit bound to position0. Another human produces an unrelated fact through real HTTPS in a source the reader cannot access. Repeat the same query and compare status, tenant/root/nodes/edges/truncated, absent cursors, projection state/generation and absence of hidden claim/observation IDs. Ignore inherently fresh random snapshot IDs/time/expiry. Assert real hidden producer advanced position to1, then continue the positive producer-to-page upgrade test. The regression also deep-copies the two actual JSON responses, removes only snapshot_id, knowledge_cutoff, valid_at and expires_at, and requires equality of the entire remaining wire response. Thus future optional schema fields are included instead of ignored.",
+    "validation": "NOT RUN on corrected source at record authoring; exact-source supported CI and separate current-source reviewer verification remain required."
+  }
 }

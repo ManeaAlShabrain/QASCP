@@ -174,10 +174,17 @@ class Graph:
             if query.root_id not in {n.id for n in nodes}:
                 raise GraphFault(404,"not_found")
             if token is None:
+                # An audited zero-position metadata bootstrap keeps availability
+                # independent of whether inaccessible sources contain any facts.
+                # Its deferred FK binds the actual successful human read audit;
+                # it creates no observation/claim. Generation stays stable when
+                # the first real writer advances zero to one.
+                conn.execute("INSERT INTO qascp.graph_state VALUES (%s,%s,0,%s) "
+                             "ON CONFLICT(tenant_id) DO NOTHING",(tenant,str(uuid4()),context["event"]))
                 state=conn.execute("SELECT generation_id::text,commit_position FROM qascp.graph_state "
                                    "WHERE tenant_id=%s FOR SHARE",(tenant,)).fetchone()
                 if state is None:
-                    raise GraphFault(503,"projection_unavailable")
+                    raise GraphError("Missing graph state after initialization")
                 cutoff=utc(conn.execute("SELECT clock_timestamp()").fetchone()[0])
                 edges=self.claims(conn,tenant,sources,cutoff)
                 snapshot=Snapshot(scope,str(uuid4()),state[0],"manual:"+str(state[1]),cutoff,cutoff,

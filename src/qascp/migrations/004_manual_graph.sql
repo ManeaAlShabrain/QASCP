@@ -42,7 +42,7 @@ CREATE INDEX graph_claim_source ON qascp.graph_claim(tenant_id,source_id,claim_i
 CREATE INDEX graph_claim_target ON qascp.graph_claim(tenant_id,target_id,claim_id);
 CREATE TABLE qascp.graph_state (
  tenant_id uuid PRIMARY KEY REFERENCES qascp.tenant_profile,generation_id uuid NOT NULL,
- commit_position bigint NOT NULL CHECK(commit_position>0),last_audit_event_id uuid NOT NULL,
+ commit_position bigint NOT NULL CHECK(commit_position>=0),last_audit_event_id uuid NOT NULL,
  FOREIGN KEY(tenant_id,last_audit_event_id) REFERENCES qascp.graph_audit(tenant_id,audit_event_id) DEFERRABLE INITIALLY DEFERRED
 );
 DO $$ DECLARE tab text; BEGIN
