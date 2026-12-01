@@ -1,0 +1,141 @@
+{
+  "record_kind": "Windows prepublication preparation",
+  "base": "dd2671d35a020edbf938295c1d72a9160274e470",
+  "environment": {
+    "platform": "win32",
+    "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "checks": [
+    {
+      "name": "foundation",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "scripts/verify_foundation.py"
+      ],
+      "exit_code": 0,
+      "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-intake-local-foundation-20261201.log",
+      "summary": [
+        "Foundation verified: required files, links, structural bilingual parity, governance and product requirement mappings, backlog references, and evidence references.",
+        ""
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "openapi",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "scripts/verify_openapi_contracts.py"
+      ],
+      "exit_code": 1,
+      "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-intake-local-openapi-20261201.log",
+      "summary": [
+        "  File \"C:\\Users\\manem\\Desktop\\QASCP\\p2-observation-intake-20261201\\scripts\\verify_openapi_contracts.py\", line 127, in validate_all_documents",
+        "    result = validate_document(path, source)",
+        "  File \"C:\\Users\\manem\\Desktop\\QASCP\\p2-observation-intake-20261201\\scripts\\verify_openapi_contracts.py\", line 112, in validate_document",
+        "    from openapi_spec_validator import OpenAPIV31SpecValidator",
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+      ],
+      "diagnostics": [
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+      ]
+    },
+    {
+      "name": "parser",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_observation_commands.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-intake-local-parser-20261201.log",
+      "summary": [
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 6 tests in 0.002s",
+        "",
+        "OK"
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "unit",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-intake-local-unit-20261201.log",
+      "summary": [
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 103 tests in 55.959s",
+        "",
+        "FAILED (errors=6)"
+      ],
+      "diagnostics": [
+        "ERROR: test_graph_boundary_contracts (unittest.loader._FailedTest.test_graph_boundary_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_import_contracts (unittest.loader._FailedTest.test_graph_import_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_record_contracts (unittest.loader._FailedTest.test_graph_record_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_openapi_contracts (unittest.loader._FailedTest.test_openapi_contracts)",
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'",
+        "ERROR: test_security_contracts (unittest.loader._FailedTest.test_security_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_out_of_scope_symlink (test_verify_foundation.FoundationVerifierTests.test_out_of_scope_symlink)",
+        "OSError: [WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\manem\\\\Desktop\\\\QASCP\\\\p2-observation-intake-20261201\\\\docs\\\\governance\\\\ENGINEERING_GOVERNANCE.ar.md' -> 'C:\\\\Users\\\\manem\\\\AppData\\\\Local\\\\Temp\\\\tmpboenzgq2\\\\docs\\\\governance\\\\ENGINEERING_GOVERNANCE.ar.md'"
+      ]
+    },
+    {
+      "name": "integration",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "integration_tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "output_log": "C:\\Users\\manem\\Desktop\\QASCP\\p2-intake-local-integration-20261201.log",
+      "summary": [
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 6 tests in 0.001s",
+        "",
+        "FAILED (errors=6)"
+      ],
+      "diagnostics": [
+        "ERROR: test_graph_artifact (unittest.loader._FailedTest.test_graph_artifact)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_https (unittest.loader._FailedTest.test_graph_https)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_snapshot_db (unittest.loader._FailedTest.test_graph_snapshot_db)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_inventory (unittest.loader._FailedTest.test_inventory)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_intake (unittest.loader._FailedTest.test_observation_intake)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_tenant_foundation (unittest.loader._FailedTest.test_tenant_foundation)",
+        "ModuleNotFoundError: No module named 'jwt'"
+      ]
+    }
+  ],
+  "syntax": "passed",
+  "scope": "V2-P2-04 registered connector T1 intake only",
+  "decision": "pending separate review",
+  "supported_verification": "Linux exact-source CI pending at authoring; preparation failures are retained and are not supported-platform execution proof. Subsequent results belong in the source-bound PR packet."
+}

@@ -89,6 +89,11 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
             conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.outbox_event TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT SELECT ON qascp.outbox_document TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT INSERT ON qascp.outbox_audit TO {}").format(sql.Identifier(role)))
+        if conn.execute("SELECT to_regclass('qascp.connector_registration')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT ON qascp.connector_registration,qascp.observation_outbox_document TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.external_observation,qascp.observation_outbox TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT INSERT ON qascp.intake_audit TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_connector_registration(uuid,uuid,uuid) TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
@@ -148,6 +153,48 @@ def authorize_graph(admin_dsn,tenant,actor,write=False):
     return {"event_id":event,"correlation_id":correlation,"tenant_id":tenant,"actor_id":actor,"authorization_version":version}
 
 
+def register_connector(admin_dsn,tenant,connector,actor,issuer,subject,active,expected_version):
+    tls_dsn(admin_dsn)
+    for identifier in (tenant,connector,actor):
+        uuid_text(identifier)
+    https_origin(issuer)
+    if (type(active) is not bool or type(expected_version) is not int or not 0<=expected_version<2147483647
+            or type(subject) is not str or not 1<=len(subject)<=256 or any(ord(c)<32 for c in subject)):
+        raise ValueError("Invalid connector registration")
+    subject.encode("utf-8",errors="strict")
+    with psycopg.connect(admin_dsn) as conn:
+        member=conn.execute("SELECT issuer,subject,actor_type,active,permissions,authorization_version FROM qascp.membership "
+                            "WHERE tenant_id=%s AND actor_id=%s FOR UPDATE",(tenant,actor)).fetchone()
+        if member is None:
+            if expected_version!=0:
+                raise ValueError("Missing registered principal")
+            conn.execute("INSERT INTO qascp.membership VALUES(%s,%s,%s,%s,'connector',true,1,ARRAY['observations:write'])",
+                         (tenant,actor,issuer,subject))
+        elif member[:3]!=(issuer,subject,"connector") or not member[3] or "observations:write" not in member[4]:
+            raise ValueError("Existing connector authority does not match")
+        current=conn.execute("SELECT actor_id::text,authorization_version FROM qascp.connector_registration "
+                             "WHERE tenant_id=%s AND connector_id=%s FOR UPDATE",(tenant,connector)).fetchone()
+        if current is None:
+            if expected_version!=0:
+                raise ValueError("Stale registration version")
+            version=1
+            conn.execute("INSERT INTO qascp.connector_registration VALUES(%s,%s,%s,%s,%s)",(tenant,connector,actor,active,version))
+        else:
+            if current!=(actor,expected_version):
+                raise ValueError("Stale or reassigned registration")
+            version=expected_version+1
+            conn.execute("UPDATE qascp.connector_registration SET active=%s,authorization_version=%s "
+                         "WHERE tenant_id=%s AND connector_id=%s",(active,version,tenant,connector))
+        event,correlation=str(uuid4()),str(uuid4())
+        digest=hashlib.sha256(json.dumps({"connector_id":connector,"actor_id":actor,"active":active,"version":version},
+                                         sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        conn.execute("INSERT INTO qascp.intake_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
+                     "authorization_version,action,resource_type,resource_id,outcome,correlation_id,payload_digest) "
+                     "VALUES(%s,%s,'1.0','db:'||session_user,'workload','connector-operator-policy-0.1','connector.register',"
+                     "'connector',%s,'succeeded',%s,%s)",(tenant,event,connector,correlation,digest))
+    return {"event_id":event,"correlation_id":correlation,"tenant_id":tenant,"connector_id":connector,"authorization_version":version}
+
+
 def main():
     import sys
     try:
@@ -163,6 +210,8 @@ def main():
             receipt = authorize_inventory(value["admin_dsn"], **value["inventory_authorization"])
         elif sys.argv[1:] == ["graph-authorize"]:
             receipt = authorize_graph(value["admin_dsn"], **value["graph_authorization"])
+        elif sys.argv[1:] == ["connector-register"]:
+            receipt = register_connector(value["admin_dsn"], **value["connector_registration"])
         else:
             raise ValueError("Unknown operator action")
     except Exception:

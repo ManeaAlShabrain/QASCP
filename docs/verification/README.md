@@ -44,6 +44,14 @@ Current candidate checks and separate review remain pending at authoring;
 connector intake, delivery/retry/consumer receipts, BANK-01 and P2 exit remain
 incomplete. Earlier dated evidence retains its original scope.
 
+Continuation after merged55/dd2671d35a020edbf938295c1d72a9160274e470:
+V2-P2-04 now adds [registered connector observation intake](P2_OBSERVATION_INTAKE.md).
+The previous manual-outbox candidate passed236 checks; new-source checks and
+separate reviews remain pending at authoring. This T1 capture accepts unresolved
+source references and truthfully returns pending projection. Delivery/consumer
+effects, correction resolution, BANK-01, package acceptance and P2 exit remain
+incomplete; merge does not supply those decisions.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process
