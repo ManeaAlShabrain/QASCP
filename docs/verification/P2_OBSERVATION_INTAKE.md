@@ -10,8 +10,10 @@ subsequent verification packet; they are pending at authoring.
 
 [ADR-P2-007](../architecture/ADR-P2-007_CONNECTOR_INTAKE.md) records original
 design before implementation. Scope: V2-P2-04, PRD-02/08/10,
-GOV-001..004, SEC-001..005, ENG-001..003, P2-V01/02. No external dependency,
-license family, frozen contract, CI check or accepted migration is changed.
+GOV-001..004, SEC-001..005, ENG-001..003, P2-V01/02. Application dependency
+pins, frozen contracts, CI checks and accepted migrations remain unchanged.
+The existing base-image BusyBox security revision is recorded below; no new
+dependency or license family is introduced.
 
 ## Implemented boundary
 
