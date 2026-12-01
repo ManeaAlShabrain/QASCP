@@ -10,6 +10,7 @@ from uuid import uuid4
 import jsonschema
 import qascp.graph_core as core
 from qascp.graph_cursor import CursorKeys
+from qascp.graph_snapshots import Snapshots
 from support import ROOT
 
 
@@ -23,6 +24,9 @@ class InstalledGraphCore(unittest.TestCase):
         edges=(core.Edge(str(uuid4()),ids[4],ids[5],"runs_as",ids[7],0.5,now,now),
                core.Edge(str(uuid4()),ids[5],ids[6],"accesses",ids[7],0.5,now,now,"entitlement"))
         snapshot=core.Snapshot(scope,ids[2],ids[3],"synthetic-test-position",now,now,now+timedelta(seconds=300),nodes,edges)
+        store=Snapshots(clock=lambda:now.timestamp(),monotonic=lambda:1000)
+        store.add(snapshot,scope)
+        snapshot=store.get(ids[2],scope)
         query=core.Query(ids[4],depth=2,limit=1)
         keys=CursorKeys(clock=lambda:now.timestamp())
         schema=json.loads((ROOT/"contracts/qascp-2/graph/neighborhood-page.schema.json").read_text())
@@ -42,3 +46,6 @@ class InstalledGraphCore(unittest.TestCase):
         self.assertFalse(final["truncated"])
         validator.validate(final)
         self.assertEqual({e["id"] for p in (page,final) for e in p["edges"]},{e.id for e in edges})
+        store.invalidate_resources(scope.tenant_id,{ids[7]})
+        with self.assertRaises(core.GraphUnavailable):
+            store.get(ids[2],scope)

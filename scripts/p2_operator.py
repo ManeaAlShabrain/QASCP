@@ -76,6 +76,11 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
             conn.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE ON qascp.inventory_source,qascp.inventory_acl,qascp.resource_registry,qascp.asset_record,qascp.identity_record,qascp.source_binding TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT INSERT ON qascp.inventory_audit TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_inventory_member(uuid,uuid) TO {}").format(sql.Identifier(role)))
+        if conn.execute("SELECT to_regclass('qascp.graph_snapshot')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT,INSERT,DELETE ON qascp.graph_snapshot TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT INSERT ON qascp.graph_snapshot_audit TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_graph_member(uuid,uuid) TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_graph_snapshot(uuid,uuid,uuid,text) TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
