@@ -78,6 +78,21 @@ it still downloads without installation. Actual official package hashes,
 distribution provenance and unchanged Apache-2.0 notice must be checked before
 freezing the corrected pair. The required final tests/scans remain pending.
 
+[The preserved failed-candidate record](evidence/manual-outbox-scan-history-2026-12-01.json)
+retains the actual source/tree, failed gate, scan digest and findings. Actual
+download-only [discovery46715342328](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46715342328)
+at sourceaf088ea2c5a1f17a091b1cf766aebe33586cfcf3 returned official Alpine
+libcrypto3/libssl3 **3.5.10-r0**, with exact hashes now frozen in the
+[image input receipt](p2-image-patch-receipt.json). The existing OpenSSL notice
+was compared byte-for-byte with upstream3.5.10 LICENSE.txt and is identical;
+the Apache-2.0 notice is retained. Other package hashes/base image remain
+unchanged. This is an existing dependency security update; no new dependency
+or license family is introduced. Final offline signature verification,
+supported tests and bounded scans must pass for the new exact candidate.
+The earlier receipt and failed image are preserved by immutable history;
+their outcomes are not relabeled. The advisory's upstream and scanner severity
+differences do not suppress the existing required High/Critical gate.
+
 External connector authorization and normalization, delivery leases/acks,
 current workload reauthorization for attempts, retry/dead-letter/operator
 replay, consumer deduplication, retention/reconciliation and BANK-01 remain

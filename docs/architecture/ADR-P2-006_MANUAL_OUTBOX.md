@@ -10,6 +10,11 @@ GOV-001..004, SEC-001..005, ENG-001..003, P2-V01/02.
 This is original QASCP design and SQL using the project's preserved
 [outbox-event1.0](../../contracts/qascp-2/outbox-event.schema.json).
 No external source, interface, fixture, dependency, or license is adopted.
+The subsequent required image scan exposed an existing OpenSSL dependency
+finding. This PR also freezes the official Alpine3.5.10-r0 security update
+under its existing Apache-2.0 license and byte-identical upstream notice;
+source/hash discovery and failed-candidate history are retained in the linked
+verification record. This adds no new dependency family or interface design.
 The existing manually declared observation and graph claim remain the source
 records. An AFTER INSERT claim trigger appends one event and its restricted
 workload audit in the same PostgreSQL transaction. A new same-tenant composite

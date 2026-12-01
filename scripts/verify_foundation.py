@@ -37,6 +37,7 @@ REQUIRED_FILES = (
     "docs/verification/P2_MANUAL_OUTBOX.md",
     "src/qascp/migrations/005_manual_outbox.sql",
     "docs/verification/evidence/manual-outbox-local-2026-12-01.json",
+    "docs/verification/evidence/manual-outbox-scan-history-2026-12-01.json",
     "docs/architecture/ADR-P2-003_GRAPH_CORE.md",
     "docs/verification/P2_GRAPH_CORE.md",
     "docs/verification/P2_GRAPH_SNAPSHOTS.md",
