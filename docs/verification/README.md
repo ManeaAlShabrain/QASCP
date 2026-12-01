@@ -52,6 +52,15 @@ source references and truthfully returns pending projection. Delivery/consumer
 effects, correction resolution, BANK-01, package acceptance and P2 exit remain
 incomplete; merge does not supply those decisions.
 
+Continuation after merged56/e1d8c20e5e9eb5e5997886aae5b6d50f0105d8d3:
+the previous registered-intake candidate passed257 checks. The current
+[manual source-reference resolution candidate](P2_OBSERVATION_RESOLUTION.md)
+adds attributable human bindings under current namespace/source authority.
+Original observations remain pending; mapping is not projection or consumer
+completion. Current exact-source checks/reviews and package/phase acceptance
+remain pending at authoring. Delivery, actual projection and BANK-01 remain
+incomplete; historical evidence is not relabeled.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process
