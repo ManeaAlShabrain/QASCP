@@ -66,6 +66,18 @@ No check or timeout is relaxed.
 
 ## Limits and review state
 
+First candidate3cda55da68bd922a04875d809a11238e6d482b6b passed162 foundation
+and74 real integration tests in
+[run46714419402](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46714419402).
+Its required image scan then failed: CVE-2026-124709 was rated HIGH for
+libcrypto3/libssl3 at3.5.9-r1; the report also retained LOW CVE-2026-107493.
+The scanner identifies Alpine3.5.9-r2 as the fixed package release. No severity
+suppression, QUIC applicability waiver, or passing gate is claimed. Candidate
+discovery now also records completion time and the decompressed index digest;
+it still downloads without installation. Actual official package hashes,
+distribution provenance and unchanged Apache-2.0 notice must be checked before
+freezing the corrected pair. The required final tests/scans remain pending.
+
 External connector authorization and normalization, delivery leases/acks,
 current workload reauthorization for attempts, retry/dead-letter/operator
 replay, consumer deduplication, retention/reconciliation and BANK-01 remain
