@@ -36,6 +36,14 @@ pending.
 Synthetic internal work only; customer data, production connection and later-phase
 exit remain prohibited. P2-V01/02 and cumulative checks continue to apply.
 
+Current2026-12-01 continuation: PR54 merged at34959bf959fe7951e6882bcb69453ab8f3e857fe.
+Its exact manual-graph candidate passed229 checks; package reviews/acceptance
+remain separate, including MGRAPH-001 re-review. Continue the producer portion
+of V2-P2-04 with [atomic manual outbox capture](P2_MANUAL_OUTBOX.md).
+Current candidate checks and separate review remain pending at authoring;
+connector intake, delivery/retry/consumer receipts, BANK-01 and P2 exit remain
+incomplete. Earlier dated evidence retains its original scope.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process

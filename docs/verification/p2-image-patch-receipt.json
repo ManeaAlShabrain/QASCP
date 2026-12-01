@@ -1,5 +1,7 @@
 {
-  "index_sha256": "bbba96da956403cb6149ee1a550e705b532aa2b0798613ad056802d2d7eb3a01",
+  "discovery_completed_at": "2026-12-01T18:29:47.292351Z",
+  "index_member_sha256": "1b36c3e0859e770f897cd249d6352e663cf46f7428a0e079958c3edc7d6349ab",
+  "index_sha256": "d42f1b9f5dba0de6bcf23649a1d763b8d85d3d91ab5e976c7323e65af54add86",
   "limits": "Downloaded only; apk must verify repository signatures before installation; not a vulnerability or legal clearance",
   "packages": [
     {
@@ -27,28 +29,47 @@
     {
       "declared_license": "Apache-2.0",
       "dependencies": "so:libc.musl-x86_64.so.1",
-      "filename": "libcrypto3-3.5.9-r1.apk",
+      "filename": "libcrypto3-3.5.10-r0.apk",
       "name": "libcrypto3",
       "origin": "openssl",
-      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720",
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
       "upstream": "https://www.openssl.org/",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk",
-      "version": "3.5.9-r1"
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
+      "version": "3.5.10-r0"
     },
     {
       "declared_license": "Apache-2.0",
-      "dependencies": "libcrypto3=3.5.9-r1 so:libc.musl-x86_64.so.1 so:libcrypto.so.3",
-      "filename": "libssl3-3.5.9-r1.apk",
+      "dependencies": "libcrypto3=3.5.10-r0 so:libc.musl-x86_64.so.1 so:libcrypto.so.3",
+      "filename": "libssl3-3.5.10-r0.apk",
       "name": "libssl3",
       "origin": "openssl",
-      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7",
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
       "upstream": "https://www.openssl.org/",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk",
-      "version": "3.5.9-r1"
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
+      "version": "3.5.10-r0"
     }
   ],
   "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/",
-  "source_sha": "be177e36a73cd3b803c1acc0924708857c63c7b4",
-  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46207033151",
-  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/9008979b1bf610072bb08e36e770a42175f441b3/docs/verification/p2-image-patch-receipt.json"
+  "source_sha": "af088ea2c5a1f17a091b1cf766aebe33586cfcf3",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46715342328",
+  "discovery_job": 142885775451,
+  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/34959bf959fe7951e6882bcb69453ab8f3e857fe/docs/verification/p2-image-patch-receipt.json",
+  "notice_review": {
+    "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.10/LICENSE.txt",
+    "retained_notice": "ci/notices/OpenSSL.LICENSE",
+    "byte_identical": true,
+    "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "scope": "Existing Apache-2.0 dependency/unchanged notice; no external legal or operational clearance"
+  },
+  "reason": {
+    "failed_candidate": "3cda55da68bd922a04875d809a11238e6d482b6b",
+    "failed_run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46714419402",
+    "vulnerabilities": [
+      "CVE-2026-124709",
+      "CVE-2026-107493"
+    ],
+    "previous_openssl": "3.5.9-r1",
+    "candidate_openssl": "3.5.10-r0",
+    "final_validation": "Signature-verified offline installation, real tests and image scan pending at freeze authoring; bind actual subsequent results in PR55."
+  }
 }

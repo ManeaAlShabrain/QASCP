@@ -85,6 +85,10 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
             conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.graph_manual_observation,qascp.graph_claim TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE ON qascp.graph_state TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT INSERT ON qascp.graph_audit TO {}").format(sql.Identifier(role)))
+        if conn.execute("SELECT to_regclass('qascp.outbox_event')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.outbox_event TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT SELECT ON qascp.outbox_document TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT INSERT ON qascp.outbox_audit TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",

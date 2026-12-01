@@ -1,0 +1,58 @@
+{
+  "record_kind": "failed-candidate-history",
+  "source": "3cda55da68bd922a04875d809a11238e6d482b6b",
+  "tree": "8aa7cb76646ca8713ff15ce078e8286443fb5694",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46714419402",
+  "foundation": {
+    "job": 142882457594,
+    "passed": 162
+  },
+  "integration": {
+    "job": 142882458136,
+    "passed": 74,
+    "required_image_scan": "failed",
+    "image_scan_sha256": "6240d660c2342b1a0bfb6fa8c3166ca5f658c4cf1496fca2d735e0084b339c26",
+    "image": [
+      "sha256:7e0828a6c33bac914ead6b349b438089073a9c872723f7a2a9cd51165a24127f (alpine 3.24.4)"
+    ],
+    "vulnerabilities": [
+      {
+        "id": "CVE-2026-124709",
+        "package": "libcrypto3",
+        "installed": "3.5.9-r1",
+        "fixed": "3.5.9-r2",
+        "severity": "HIGH"
+      },
+      {
+        "id": "CVE-2026-107493",
+        "package": "libcrypto3",
+        "installed": "3.5.9-r1",
+        "fixed": "3.5.9-r2",
+        "severity": "LOW"
+      },
+      {
+        "id": "CVE-2026-124709",
+        "package": "libssl3",
+        "installed": "3.5.9-r1",
+        "fixed": "3.5.9-r2",
+        "severity": "HIGH"
+      },
+      {
+        "id": "CVE-2026-107493",
+        "package": "libssl3",
+        "installed": "3.5.9-r1",
+        "fixed": "3.5.9-r2",
+        "severity": "LOW"
+      }
+    ]
+  },
+  "gate": {
+    "job": 142884176157,
+    "result": "failure"
+  },
+  "local_discovery": {
+    "result": "failed",
+    "reason": "Native outbound download denied: WinError10013; no network settings or sandbox permissions changed."
+  },
+  "disposition": "Retain all findings; discover official Alpine candidates through the existing isolated download-only CI workflow, freeze actual hashes, then rerun cumulative checks. No suppression or risk acceptance."
+}

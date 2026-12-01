@@ -1,6 +1,7 @@
 """Download signed-package candidates without installing them; freeze before build."""
 
 import hashlib
+from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
@@ -23,7 +24,8 @@ def main():
         item = archive.getmember("APKINDEX")
         if item.size > 16*1024*1024:
             raise ValueError("Oversize package index")
-        records = archive.extractfile(item).read().decode().split("\n\n")
+        member = archive.extractfile(item).read()
+        records = member.decode().split("\n\n")
     entries = []
     for name in ("libxml2", "su-exec", "libcrypto3", "libssl3"):
         matches = []
@@ -41,6 +43,8 @@ def main():
                         "declared_license": fields.get("L"), "upstream": fields.get("U"),
                         "dependencies": fields.get("D"), "origin": fields.get("o")})
     print("QASCP_P2_IMAGE_PATCH_INPUTS="+json.dumps({"index_sha256": hashlib.sha256(index).hexdigest(),
+          "index_member_sha256": hashlib.sha256(member).hexdigest(),
+          "discovery_completed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
           "repository": origin, "packages": entries, "limits": "Downloaded only; apk must verify repository signatures before installation; not a vulnerability or legal clearance"}, sort_keys=True))
 
 

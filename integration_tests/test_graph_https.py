@@ -106,6 +106,212 @@ class ManualGraphHTTPS(unittest.TestCase):
         second,_=self.claim(source,middle,target,"accesses",tenant=tenant,qualifier="entitlement")
         return source,root,middle,target,[first,second]
 
+    def test_15_outbox_actual_document_provenance_and_workload_audit(self):
+        source=self.source()
+        left,right=self.resource(source),self.resource(source,identity=True)
+        receipt,raw=self.claim(source,left,right)
+        row=self.admin("SELECT e.event_id::text,d.document,e.original_audit_event_id::text "
+                       "FROM qascp.outbox_event e JOIN qascp.outbox_document d USING(tenant_id,event_id) "
+                       "WHERE e.tenant_id=%s AND e.aggregate_id=%s",(TENANTS[0],receipt["claim_id"]))[0]
+        event_id,document,original_audit=row
+        schema=json.loads((ROOT/"contracts/qascp-2/outbox-event.schema.json").read_text())
+        jsonschema.Draft202012Validator(schema,format_checker=jsonschema.FormatChecker()).validate(document)
+        self.assertEqual(document["payload_digest"],hashlib.sha256(raw).hexdigest())
+        self.assertEqual(document["payload_reference"],"urn:qascp:manual-observation:"+receipt["observation_id"])
+        self.assertEqual((document["aggregate_id"],document["aggregate_version"],document["event_type"]),
+                         (receipt["claim_id"],1,"graph.manual.asserted"))
+        workload="db:qascp_t_"+TENANTS[0].replace("-","")
+        self.assertEqual(document["producer_workload_id"],workload)
+        self.assertEqual(document["correlation_id"],receipt["correlation_id"])
+        self.assertEqual(self.admin("SELECT actor_id,actor_type,action,outcome,correlation_id::text "
+                                   "FROM qascp.graph_audit WHERE tenant_id=%s AND audit_event_id=%s",
+                                   (TENANTS[0],original_audit)),
+                         [(ACTOR,"user","graph.manual.assert","succeeded",receipt["correlation_id"])])
+        self.assertEqual(self.admin("SELECT actor_id,actor_type,action,outcome,correlation_id::text "
+                                   "FROM qascp.outbox_audit WHERE tenant_id=%s AND resource_id=%s",
+                                   (TENANTS[0],event_id)),
+                         [(workload,"workload","outbox.enqueue","succeeded",receipt["correlation_id"])])
+
+    def test_16_outbox_concurrent_replay_and_conflict_create_one_event(self):
+        source=self.source()
+        left,right=self.resource(source),self.resource(source,identity=True)
+        raw=self.command(source,left,right,key="outbox-concurrent")
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            responses=list(executor.map(lambda _:self.post(raw),range(2)))
+        self.assertEqual(sorted(r.status_code for r in responses),[200,201],[r.text for r in responses])
+        claim=responses[0].json()["claim_id"]
+        event=self.admin("SELECT event_id::text FROM qascp.outbox_event WHERE tenant_id=%s AND aggregate_id=%s",
+                         (TENANTS[0],claim))
+        self.assertEqual(len(event),1)
+        self.assertEqual(self.post(raw).status_code,200)
+        self.assertEqual(self.post(raw+b" ").status_code,409)
+        self.assertEqual(self.admin("SELECT event_id::text FROM qascp.outbox_event WHERE tenant_id=%s AND aggregate_id=%s",
+                                   (TENANTS[0],claim)),event)
+        self.assertEqual(self.admin("SELECT count(*) FROM qascp.outbox_audit WHERE tenant_id=%s AND resource_id=%s",
+                                   (TENANTS[0],event[0][0])),[(1,)])
+
+    def outbox_counts(self):
+        tables=("graph_manual_observation","graph_claim","graph_audit","outbox_event","outbox_audit")
+        return [self.admin("SELECT count(*) FROM qascp."+table)[0][0] for table in tables]+[
+            self.admin("SELECT commit_position FROM qascp.graph_state WHERE tenant_id=%s",(TENANTS[0],))]
+
+    def test_17_event_and_workload_audit_failures_abort_entire_assertion(self):
+        source=self.source()
+        left,right=self.resource(source),self.resource(source,identity=True)
+        for table in ("outbox_event","outbox_audit"):
+            with self.subTest(table=table):
+                raw=self.command(source,left,right)
+                before=self.outbox_counts()
+                self.admin("ALTER TABLE qascp."+table+" ADD CONSTRAINT synthetic_outbox_failure CHECK(false) NOT VALID")
+                try:
+                    response=self.post(raw)
+                    self.assertEqual(response.status_code,503,response.text)
+                    self.validate(response.json(),"Error")
+                    self.assertEqual(self.outbox_counts(),before)
+                    self.assertNotIn("claim_id",response.json())
+                finally:
+                    self.admin("ALTER TABLE qascp."+table+" DROP CONSTRAINT synthetic_outbox_failure")
+
+    def test_18_original_human_audit_failure_rolls_back_captured_event_and_workload_audit(self):
+        source=self.source()
+        left,right=self.resource(source),self.resource(source,identity=True)
+        raw=self.command(source,left,right)
+        before=self.outbox_counts()
+        self.admin("ALTER TABLE qascp.graph_audit ADD CONSTRAINT synthetic_outbox_human_failure "
+                   "CHECK(action<>'graph.manual.assert') NOT VALID")
+        try:
+            response=self.post(raw)
+            self.assertEqual(response.status_code,503,response.text)
+            self.assertEqual(self.outbox_counts(),before)
+        finally:
+            self.admin("ALTER TABLE qascp.graph_audit DROP CONSTRAINT synthetic_outbox_human_failure")
+
+    def test_19_missing_capture_trigger_is_detected_before_success(self):
+        source=self.source()
+        left,right=self.resource(source),self.resource(source,identity=True)
+        raw=self.command(source,left,right)
+        before=self.outbox_counts()
+        self.admin("ALTER TABLE qascp.graph_claim DISABLE TRIGGER capture_manual_outbox")
+        try:
+            response=self.post(raw)
+            self.assertEqual(response.status_code,503,response.text)
+            self.assertEqual(self.outbox_counts(),before)
+        finally:
+            self.admin("ALTER TABLE qascp.graph_claim ENABLE TRIGGER capture_manual_outbox")
+
+    def test_20_outbox_raw_roles_view_composite_fk_and_metadata_isolation(self):
+        receipts=[]
+        for tenant in TENANTS:
+            source=self.source(tenant)
+            left,right=self.resource(source,tenant=tenant),self.resource(source,identity=True,tenant=tenant)
+            receipts.append(self.claim(source,left,right,tenant=tenant,key="same-outbox-key")[0])
+        with psycopg.connect(self.lab.connections[TENANTS[0]]) as conn:
+            conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(TENANTS[0],))
+            self.assertEqual(conn.execute("SELECT document FROM qascp.outbox_document WHERE tenant_id=%s",(TENANTS[1],)).fetchall(),[])
+            self.assertEqual(conn.execute("SELECT aggregate_id::text FROM qascp.outbox_event WHERE tenant_id=%s AND aggregate_id=%s",
+                                           (TENANTS[0],receipts[0]["claim_id"])).fetchall(),[(receipts[0]["claim_id"],)])
+            conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(TENANTS[1],))
+            self.assertEqual(conn.execute("SELECT document FROM qascp.outbox_document WHERE tenant_id=%s",(TENANTS[1],)).fetchall(),[])
+        columns="tenant_id,event_id,schema_version,event_type,producer_workload_id,authorization_version,aggregate_type,aggregate_id,aggregate_version,observation_id,payload_digest,occurred_at,correlation_id,original_audit_event_id"
+        original=list(self.admin("SELECT "+columns+" FROM qascp.outbox_event WHERE tenant_id=%s AND aggregate_id=%s",
+                                 (TENANTS[0],receipts[0]["claim_id"]))[0])
+        original[0],original[1]=TENANTS[1],str(uuid4())
+        with psycopg.connect(self.lab.connections[TENANTS[1]]) as conn:
+            conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(TENANTS[1],))
+            with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+                conn.execute("INSERT INTO qascp.outbox_event("+columns+") VALUES ("+",".join(["%s"]*14)+")",original)
+            conn.rollback()
+        for statement in ("UPDATE qascp.outbox_event SET aggregate_version=2",
+                          "DELETE FROM qascp.outbox_event","TRUNCATE qascp.outbox_event",
+                          "SELECT * FROM qascp.outbox_audit","UPDATE qascp.outbox_audit SET outcome='succeeded'",
+                          "DELETE FROM qascp.outbox_audit","TRUNCATE qascp.outbox_audit"):
+            with psycopg.connect(self.lab.connections[TENANTS[0]]) as conn:
+                conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(TENANTS[0],))
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(statement)
+                conn.rollback()
+        with psycopg.connect(self.lab.admin) as conn:
+            conn.execute("SET ROLE qascp_metadata")
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("SELECT document FROM qascp.outbox_document")
+            conn.rollback()
+
+    def test_21_upgrade004_preserves_prior_facts_and_replay_without_invented_events(self):
+        lab=Lab.__new__(Lab)
+        self.addCleanup(lab.close)
+        lab.__init__(baseline_only=True)
+        class Resources:
+            def __init__(self,folder):
+                self.folder=folder
+            def joinpath(self,name):
+                return self.folder
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("001_tenancy.sql","002_inventory.sql","003_graph_snapshots.sql","004_manual_graph.sql"):
+                Path(folder,name).write_bytes(files("qascp").joinpath("migrations/"+name).read_bytes())
+            with patch("qascp.migrate.files",return_value=Resources(Path(folder))):
+                migrate(lab.migrator)
+        lab.operator.authorize_inventory(lab.admin,TENANTS[0],ACTOR)
+        lab.operator.authorize_graph(lab.admin,TENANTS[0],ACTOR,write=True)
+        headers={"Authorization":"Bearer "+lab.issuer.token(),"X-Tenant-ID":TENANTS[0]}
+        response=lab.client.post("/api/v2/inventory/sources",headers=headers,
+                                 json={"schema_version":"0.1","display_name":"Synthetic pre005 source"})
+        self.assertEqual(response.status_code,201,response.text)
+        source=response.json()["source_id"]
+        endpoints=[]
+        for resource in (ASSET,IDENTITY):
+            response=lab.client.post(f"/api/v2/inventory/sources/{source}/resources",headers=headers,
+                                     json={"schema_version":"0.1","source_record_id":str(uuid4()),"resource":resource})
+            self.assertEqual(response.status_code,201,response.text)
+            endpoints.append(response.json()["resource_id"])
+        raw=self.command(source,*endpoints,key="synthetic-prior004-fact")
+        # The new producer refuses new facts against the old schema.
+        denied=lab.client.post("/api/v2/graph/manual-claims",headers={**headers,"Content-Type":"application/json"},content=raw)
+        self.assertEqual(denied.status_code,503,denied.text)
+        with psycopg.connect(lab.admin) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.graph_claim").fetchone()[0],0)
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.graph_manual_observation").fetchone()[0],0)
+        # Explicit prior-format fixture outside runtime, not proof of a prior HTTP execution.
+        from qascp.graph_commands import manual_claim
+        value=manual_claim(json.loads(raw))
+        observation,claim,audit,correlation,generation=[str(uuid4()) for _ in range(5)]
+        digest=hashlib.sha256(raw).hexdigest()
+        with psycopg.connect(lab.admin) as conn:
+            now=conn.execute("SELECT clock_timestamp()").fetchone()[0]
+            conn.execute("INSERT INTO qascp.graph_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
+                         "authorization_version,action,resource_type,resource_id,outcome,correlation_id,payload_digest) "
+                         "VALUES(%s,%s,'1.0','db:'||session_user,'workload','synthetic-pre005-fixture',"
+                         "'graph.manual.assert','graph_claim',%s,'succeeded',%s,%s)",
+                         (TENANTS[0],audit,claim,correlation,digest))
+            conn.execute("INSERT INTO qascp.graph_manual_observation VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                         (TENANTS[0],observation,source,ACTOR,value["source_claim_id"],value["observed_at"],now,digest,raw,audit))
+            conn.execute("INSERT INTO qascp.graph_claim VALUES(%s,%s,%s,%s,%s,'asset',%s,'identity','runs_as',NULL,%s,%s,NULL,%s)",
+                         (TENANTS[0],claim,source,observation,*endpoints,value["confidence"],value["valid_from"],now))
+            conn.execute("INSERT INTO qascp.graph_state VALUES(%s,%s,1,%s)",(TENANTS[0],generation,audit))
+        tables=("graph_manual_observation","graph_claim","graph_state","graph_audit","membership")
+        with psycopg.connect(lab.admin) as conn:
+            before={table:conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall() for table in tables}
+            history=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
+        self.assertEqual(migrate(lab.migrator)["applied_versions"],["005_manual_outbox.sql"])
+        with psycopg.connect(lab.admin) as conn:
+            for table in tables:
+                self.assertEqual(conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall(),before[table])
+            self.assertEqual(conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()[:4],history)
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.outbox_event").fetchone()[0],0)
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.outbox_audit").fetchone()[0],0)
+        self.assertEqual(migrate(lab.migrator)["applied_versions"],[])
+        replay=lab.client.post("/api/v2/graph/manual-claims",headers={**headers,"Content-Type":"application/json"},content=raw)
+        self.assertEqual(replay.status_code,200,replay.text)
+        self.assertEqual(replay.json()["claim_id"],claim)
+        fresh_raw=self.command(source,*endpoints,key="actual-post005-request")
+        fresh=lab.client.post("/api/v2/graph/manual-claims",headers={**headers,"Content-Type":"application/json"},content=fresh_raw)
+        self.assertEqual(fresh.status_code,201,fresh.text)
+        with psycopg.connect(lab.admin) as conn:
+            self.assertEqual(conn.execute("SELECT aggregate_id::text FROM qascp.outbox_event").fetchall(),[(fresh.json()["claim_id"],)])
+            self.assertEqual(conn.execute("SELECT count(*) FROM qascp.outbox_audit").fetchone()[0],1)
+        page=lab.client.get("/api/v2/graph/nodes/"+endpoints[0]+"/neighbors",headers=headers)
+        self.assertEqual(page.status_code,200,page.text)
+        self.assertEqual({e["id"] for e in page.json()["edges"]},{claim,fresh.json()["claim_id"]})
+
     def test_01_producer_observation_audit_and_exact_signed_page_coverage(self):
         source,root,middle,target,receipts=self.chain()
         extra,raw=self.claim(source,middle,root,"owns")
@@ -405,7 +611,7 @@ class ManualGraphHTTPS(unittest.TestCase):
             before=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
             members=conn.execute("SELECT tenant_id,actor_id,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall()
         receipt=migrate(lab.migrator)
-        self.assertEqual(receipt["applied_versions"],["004_manual_graph.sql"])
+        self.assertEqual(receipt["applied_versions"],["004_manual_graph.sql","005_manual_outbox.sql"])
         with psycopg.connect(lab.admin) as conn:
             self.assertEqual(conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()[:3],before)
             self.assertEqual(conn.execute("SELECT tenant_id,actor_id,permissions,authorization_version FROM qascp.membership ORDER BY tenant_id").fetchall(),members)
