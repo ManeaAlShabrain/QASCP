@@ -1,5 +1,5 @@
 {
-  "discovery_completed_at": "2026-12-01T18:29:47.292351Z",
+  "discovery_completed_at": "2026-12-01T19:35:51.362569Z",
   "index_member_sha256": "1b36c3e0859e770f897cd249d6352e663cf46f7428a0e079958c3edc7d6349ab",
   "index_sha256": "d42f1b9f5dba0de6bcf23649a1d763b8d85d3d91ab5e976c7323e65af54add86",
   "limits": "Downloaded only; apk must verify repository signatures before installation; not a vulnerability or legal clearance",
@@ -47,13 +47,46 @@
       "upstream": "https://www.openssl.org/",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
       "version": "3.5.10-r0"
+    },
+    {
+      "declared_license": "GPL-2.0-only",
+      "dependencies": "so:libc.musl-x86_64.so.1",
+      "filename": "busybox-1.37.0-r32.apk",
+      "name": "busybox",
+      "origin": "busybox",
+      "sha256": "5aa726009dd00e4b0f07cc78b8ed7310c02dd628e2cc093cd8d2af577538b88b",
+      "upstream": "https://busybox.net/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r32.apk",
+      "version": "1.37.0-r32"
+    },
+    {
+      "declared_license": "GPL-2.0-only",
+      "dependencies": "busybox=1.37.0-r32",
+      "filename": "busybox-binsh-1.37.0-r32.apk",
+      "name": "busybox-binsh",
+      "origin": "busybox",
+      "sha256": "d07c503fd58968b3246c37a03084f053e58aaa81e7317a89983e603e93c30b8b",
+      "upstream": "https://busybox.net/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r32.apk",
+      "version": "1.37.0-r32"
+    },
+    {
+      "declared_license": "GPL-2.0-only",
+      "dependencies": "so:libc.musl-x86_64.so.1 so:libcrypto.so.3 so:libssl.so.3",
+      "filename": "ssl_client-1.37.0-r32.apk",
+      "name": "ssl_client",
+      "origin": "busybox",
+      "sha256": "4e3079af6bfb7ff406283fca446100744543defdbae4baa61b1787028e4d7739",
+      "upstream": "https://busybox.net/",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r32.apk",
+      "version": "1.37.0-r32"
     }
   ],
   "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/",
-  "source_sha": "af088ea2c5a1f17a091b1cf766aebe33586cfcf3",
-  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46715342328",
-  "discovery_job": 142885775451,
-  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/34959bf959fe7951e6882bcb69453ab8f3e857fe/docs/verification/p2-image-patch-receipt.json",
+  "source_sha": "b402c5d6bb52e67b7c68aa3595fbaf5df0ca8630",
+  "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46728058002",
+  "discovery_job": 142931445937,
+  "previous_receipt": "https://github.com/ManeaAlShabrain/QASCP/blob/dd2671d35a020edbf938295c1d72a9160274e470/docs/verification/p2-image-patch-receipt.json",
   "notice_review": {
     "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.10/LICENSE.txt",
     "retained_notice": "ci/notices/OpenSSL.LICENSE",
@@ -61,15 +94,22 @@
     "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
     "scope": "Existing Apache-2.0 dependency/unchanged notice; no external legal or operational clearance"
   },
+  "busybox_review": {
+    "declared_license": "GPL-2.0-only",
+    "scope": "Security revision of existing base-image components; original source/use notice retained; no external redistribution or legal clearance.",
+    "packaging_source": "https://raw.githubusercontent.com/alpinelinux/aports/3.24-stable/main/busybox/APKBUILD",
+    "upstream_source": "https://busybox.net/downloads/busybox-1.37.0.tar.bz2",
+    "notice": "ci/notices/BusyBox.NOTICE",
+    "source_review": "Official APKBUILD read: pkgver1.37.0/pkgrel32, GPL-2.0-only, listed CVE-2026-140044 secfix."
+  },
   "reason": {
-    "failed_candidate": "3cda55da68bd922a04875d809a11238e6d482b6b",
-    "failed_run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46714419402",
-    "vulnerabilities": [
-      "CVE-2026-124709",
-      "CVE-2026-107493"
-    ],
-    "previous_openssl": "3.5.9-r1",
-    "candidate_openssl": "3.5.10-r0",
-    "final_validation": "Signature-verified offline installation, real tests and image scan pending at freeze authoring; bind actual subsequent results in PR55."
+    "candidate_with_finding": "80a9fa4d07bd51b1d10bedfcb26661c7b695d470",
+    "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/46726989585",
+    "scan_sha256": "ae35a586182621dfd0a7c8c97e703d8e388cbde792592df7c212aba1f9edf696",
+    "vulnerability": "CVE-2026-140044",
+    "recorded_severity": "UNKNOWN",
+    "previous": "1.37.0-r31",
+    "candidate": "1.37.0-r32",
+    "validation": "Offline signed-package install, exact-source cumulative tests and scans pending at authoring; subsequent results belong to PR56."
   }
 }

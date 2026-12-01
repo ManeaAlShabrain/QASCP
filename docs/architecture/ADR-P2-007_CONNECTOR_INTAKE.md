@@ -7,6 +7,15 @@ observation1.0, normalized-observation1.0, trusted-context1.0, audit1.0,
 outbox1.0 and selected OpenAPI0.2 Receipt/Error contracts. No external code,
 design, dependency or license is adopted.
 
+Subsequent image scanning reported an unrated CVE in existing base-image
+BusyBox components. Official Alpine download-only discovery and APKBUILD
+identify1.37.0-r32 as the security revision. The same existing GPL-2.0-only
+component family is updated with actual frozen hashes and APK signature checks;
+the original [usage/source notice](../../ci/notices/BusyBox.NOTICE) records
+provenance and preserves the separate redistribution/rights boundary. No
+external implementation source or patch is copied. Details and prior report
+scope are retained in the verification record and image input receipt.
+
 ## Identity and binding
 
 The offline connector-register operator creates a dedicated connector

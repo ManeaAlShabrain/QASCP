@@ -102,6 +102,19 @@ base-image packages to obtain actual official hashes before freezing an update.
 No severity suppression or threshold change is made. Source/retrieval, license
 metadata and fresh exact-source tests/scans remain required.
 
+Actual [discovery46728058002](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46728058002)
+at sourceb402c5d6bb52e67b7c68aa3595fbaf5df0ca8630 returned official
+busybox/busybox-binsh/ssl_client1.37.0-r32 and their exact hashes. The
+[image input receipt](p2-image-patch-receipt.json) freezes those values. The
+official Alpine APKBUILD was read and agrees on the release, GPL-2.0-only
+declaration and listed secfix; the [original usage/source notice](../../ci/notices/BusyBox.NOTICE)
+keeps rights/redistribution decisions separate. Existing OpenSSL/libxml2/su-exec
+hashes and base image remain unchanged. Filename validation now also permits
+the underscore in the official ssl_client basename while retaining the fixed
+origin, basename-only restriction and exact hash verification. No gate or
+severity threshold is weakened. Final source/image tests and scans remain
+pending at this freeze's authoring time.
+
 Implementation inspection correction after initial candidate098cb5f:
 that candidate hashed the original, unchanged bytes inside the domain service
 after request parsing. The revised adapter computes the authoritative digest

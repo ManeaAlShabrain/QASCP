@@ -34,6 +34,7 @@ REQUIRED_FILES = (
     "docs/governance/decisions/P1-EXIT-001-APPROVAL.md",
     "docs/verification/P2_ENTRY.md",
     "docs/architecture/ADR-P2-007_CONNECTOR_INTAKE.md",
+    "ci/notices/BusyBox.NOTICE",
     "docs/verification/P2_OBSERVATION_INTAKE.md",
     "docs/verification/evidence/connector-intake-local-2026-12-01.json",
     "src/qascp/observation_commands.py",
