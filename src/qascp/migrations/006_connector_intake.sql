@@ -1,3 +1,5 @@
+-- A signed connector identity belongs to one tenant; human identities may remain multi-tenant.
+CREATE UNIQUE INDEX connector_identity_one_tenant ON qascp.membership(issuer,subject) WHERE actor_type='connector';
 CREATE TABLE qascp.connector_registration (
  tenant_id uuid NOT NULL,connector_id uuid NOT NULL,actor_id uuid NOT NULL,
  active boolean NOT NULL,authorization_version bigint NOT NULL CHECK(authorization_version>0),

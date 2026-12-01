@@ -203,6 +203,10 @@ class ObservationIntake(unittest.TestCase):
             self.lab.operator.register_connector(self.lab.admin,TENANTS[0],connector,actor,self.lab.issuer.url,subject,False,0)
         with self.assertRaises(ValueError):
             self.lab.operator.register_connector(self.lab.admin,TENANTS[0],str(uuid4()),ACTOR,self.lab.issuer.url,"same-subject",True,0)
+        foreign_actor=str(uuid4())
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self.lab.operator.register_connector(self.lab.admin,TENANTS[1],str(uuid4()),foreign_actor,self.lab.issuer.url,subject,True,0)
+        self.assertEqual(self.admin("SELECT actor_id FROM qascp.membership WHERE tenant_id=%s AND actor_id=%s",(TENANTS[1],foreign_actor)),[])
         self.admin("ALTER TABLE qascp.intake_audit ADD CONSTRAINT synthetic_operator_failure CHECK(action<>'connector.register') NOT VALID")
         failed_actor,failed_connector=str(uuid4()),str(uuid4())
         try:
@@ -322,6 +326,32 @@ class ObservationIntake(unittest.TestCase):
             self.admin("DROP TRIGGER synthetic_expiry_pause ON qascp.intake_audit")
             self.admin("DROP FUNCTION qascp.synthetic_expiry_pause()")
             self.admin("DROP SEQUENCE qascp.synthetic_expiry_probe")
+
+    def test_15_duplicate_legacy_connector_identity_blocks_upgrade_without_data_loss(self):
+        lab=Lab.__new__(Lab);self.addCleanup(lab.close);lab.__init__(baseline_only=True)
+        class Resources:
+            def __init__(self,folder):
+                self.folder=folder
+            def joinpath(self,name):
+                return self.folder
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("001_tenancy.sql","002_inventory.sql","003_graph_snapshots.sql","004_manual_graph.sql","005_manual_outbox.sql"):
+                Path(folder,name).write_bytes(files("qascp").joinpath("migrations/"+name).read_bytes())
+            with patch("qascp.migrate.files",return_value=Resources(Path(folder))):
+                migrate(lab.migrator)
+        with psycopg.connect(lab.admin) as conn:
+            for tenant in TENANTS:
+                conn.execute("INSERT INTO qascp.membership VALUES(%s,%s,%s,'synthetic-legacy-duplicate','connector',true,1,ARRAY[]::text[])",
+                             (tenant,str(uuid4()),lab.issuer.url))
+            members=conn.execute("SELECT * FROM qascp.membership ORDER BY tenant_id,actor_id").fetchall()
+            history=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            migrate(lab.migrator)
+        with psycopg.connect(lab.admin) as conn:
+            self.assertEqual(conn.execute("SELECT * FROM qascp.membership ORDER BY tenant_id,actor_id").fetchall(),members)
+            self.assertEqual(conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall(),history)
+            self.assertIsNone(conn.execute("SELECT to_regclass('qascp.connector_registration')").fetchone()[0])
+        self.assertEqual(lab.request().status_code,200)
 
     def test_12_upgrade005_preserves_existing_membership_and_manual_data(self):
         lab=Lab.__new__(Lab);self.addCleanup(lab.close);lab.__init__(baseline_only=True)

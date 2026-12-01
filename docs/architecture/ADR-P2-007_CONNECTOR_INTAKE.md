@@ -13,8 +13,13 @@ The offline connector-register operator creates a dedicated connector
 membership and registration, or changes its active flag with an expected
 version. It never promotes a user/workload principal or changes an existing
 issuer/subject/connector binding. Administrative changes require their
-workload audit in the same transaction. Registration and membership are locked
-in that order of authority: membership first, registration second, both at
+workload audit in the same transaction.
+An additional database uniqueness rule on connector issuer/subject prevents
+the same signed connector identity being assigned to a second tenant. It does
+not change human multi-tenant membership. A prior database containing duplicate
+connector identities must undergo authorized identity reconciliation before006;
+the migration fails atomically rather than deleting or merging those records.
+Locks follow the order of authority: membership first, registration second, both at
 intake and at operator mutation. Revocation cannot overtake an authorized
 transaction; every later attempt/replay checks current authority.
 

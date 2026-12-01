@@ -58,7 +58,7 @@ source completeness, finding, case or evidence verification is invented.
 
 Six pure parser tests cover field authority, valid references, exact Unicode,
 UUID normalization, retained timestamp precision/offsets, invalid instants,
-resource uniqueness/bounds and evidence-claim syntax. Fourteen installed
+resource uniqueness/bounds and evidence-claim syntax. Fifteen installed
 HTTPS/OIDC/TLS PostgreSQL tests cover:
 
 | Case | Required evidence |
@@ -77,6 +77,7 @@ HTTPS/OIDC/TLS PostgreSQL tests cover:
 | 12 | Nonempty005 upgrade retains real manual facts/outbox/audits/memberships/history; creates no external observations; subsequent actual connector intake works. |
 | 13 | Actual SQL wait observations show revocation blocked by the in-flight authorized transaction; first commit succeeds, subsequent replay is denied. |
 | 14 | A test-only late-audit pause crosses token expiry; a nontransactional sequence proves the pause was reached; the actual response401 and database show complete rollback. |
+| 15 | Duplicate legacy connector issuer/subject across tenants blocks006 with unchanged memberships/migration history and no partial new schema. Case09 additionally rejects a second-tenant registration of a current connector identity. |
 
 All earlier P1, tenant, inventory, graph, snapshot, codec, cursor, manual HTTP,
 outbox and real migration checks remain cumulative. Run the unchanged supported
@@ -96,6 +97,15 @@ the domain independently checks that digest against the retained bytes. This
 matches the specified ordering without trusting a caller digest or changing
 any wire contract. Earlier CI outcomes retain their own source; fresh exact
 checks are mandatory for the corrected source.
+
+INTAKE-001, implementer inspection, READY FOR SEPARATE RE-REVIEW: initial
+registration uniqueness was tenant-local, allowing an administrator to reuse
+one signed connector identity across tenants contrary to the selected one-tenant
+binding. Migration006 now enforces global connector issuer/subject uniqueness
+without restricting human multi-tenant memberships. New positive/negative
+registration and failed-upgrade assertions cover that invariant. No real
+cross-tenant exploit or separate reviewer closure is claimed. Current exact
+tests must pass and the required separate reviewer must verify the disposition.
 
 Delivery leases/acks and current worker authorization, consumer projection and
 receipts, canonical source resolution, correction/retraction semantics,
