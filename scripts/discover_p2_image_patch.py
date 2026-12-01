@@ -27,7 +27,7 @@ def main():
         member = archive.extractfile(item).read()
         records = member.decode().split("\n\n")
     entries = []
-    for name in ("libxml2", "su-exec", "libcrypto3", "libssl3"):
+    for name in ("libxml2", "su-exec", "libcrypto3", "libssl3", "busybox", "busybox-binsh", "ssl_client"):
         matches = []
         for record in records:
             fields = dict(line.split(":", 1) for line in record.splitlines() if ":" in line)

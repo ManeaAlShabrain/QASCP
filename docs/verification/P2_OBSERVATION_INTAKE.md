@@ -89,6 +89,19 @@ authoring-time pending marker.
 
 ## Remaining work
 
+At source80a9fa4d07bd51b1d10bedfcb26661c7b695d470,
+[run46726989585](https://github.com/ManeaAlShabrain/QASCP/actions/runs/46726989585)
+passed168 foundation and89 actual integration tests and the required gate.
+Its image scan nevertheless reported CVE-2026-140044, severity UNKNOWN, for
+busybox/busybox-binsh/ssl_client1.37.0-r31, with Alpine fixed version1.37.0-r32.
+The image report digest is
+ae35a586182621dfd0a7c8c97e703d8e388cbde792592df7c212aba1f9edf696.
+Passing the High/Critical gate does not erase unrated findings or supply risk
+acceptance. Existing download-only discovery is extended to these existing
+base-image packages to obtain actual official hashes before freezing an update.
+No severity suppression or threshold change is made. Source/retrieval, license
+metadata and fresh exact-source tests/scans remain required.
+
 Implementation inspection correction after initial candidate098cb5f:
 that candidate hashed the original, unchanged bytes inside the domain service
 after request parsing. The revised adapter computes the authoritative digest
