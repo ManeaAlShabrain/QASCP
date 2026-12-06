@@ -1,0 +1,119 @@
+{
+  "base": "d973abb511bc403a08f409225e10ed9791d196c6",
+  "state": "Native Windows preparation; supported Linux source-bound CI pending",
+  "environment": {
+    "system": "Windows",
+    "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "checks": [
+    {
+      "name": "foundation",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_foundation.py"
+      ],
+      "exit_code": 0,
+      "log": "bank01-local-foundation-20261206.log",
+      "summary": [
+        "Foundation verified: required files, links, structural bilingual parity, governance and product requirement mappings, backlog references, and evidence references."
+      ]
+    },
+    {
+      "name": "openapi",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_openapi_contracts.py"
+      ],
+      "exit_code": 1,
+      "log": "bank01-local-openapi-20261206.log",
+      "summary": [
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+      ]
+    },
+    {
+      "name": "unit",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "bank01-local-unit-20261206.log",
+      "summary": [
+        "ERROR: test_graph_boundary_contracts (unittest.loader._FailedTest.test_graph_boundary_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_import_contracts (unittest.loader._FailedTest.test_graph_import_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_record_contracts (unittest.loader._FailedTest.test_graph_record_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_openapi_contracts (unittest.loader._FailedTest.test_openapi_contracts)",
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'",
+        "ERROR: test_security_contracts (unittest.loader._FailedTest.test_security_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_out_of_scope_symlink (test_verify_foundation.FoundationVerifierTests.test_out_of_scope_symlink)",
+        "Ran 117 tests in 47.238s",
+        "FAILED (errors=6)"
+      ]
+    },
+    {
+      "name": "integration",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "integration_tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "bank01-local-integration-20261206.log",
+      "summary": [
+        "ERROR: test_bank01_core (unittest.loader._FailedTest.test_bank01_core)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_event_materialization (unittest.loader._FailedTest.test_event_materialization)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_event_projection (unittest.loader._FailedTest.test_event_projection)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_artifact (unittest.loader._FailedTest.test_graph_artifact)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_https (unittest.loader._FailedTest.test_graph_https)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_snapshot_db (unittest.loader._FailedTest.test_graph_snapshot_db)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_inventory (unittest.loader._FailedTest.test_inventory)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_intake (unittest.loader._FailedTest.test_observation_intake)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_resolution (unittest.loader._FailedTest.test_observation_resolution)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_tenant_foundation (unittest.loader._FailedTest.test_tenant_foundation)",
+        "ModuleNotFoundError: No module named 'jwt'",
+        "Ran 10 tests in 0.002s",
+        "FAILED (errors=10)"
+      ]
+    },
+    {
+      "name": "bank01-report",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_bank01_evidence.py"
+      ],
+      "exit_code": 1,
+      "log": "bank01-local-bank01-report-20261206.log",
+      "summary": [
+        "Missing or invalid BANK01 evidence file"
+      ]
+    }
+  ],
+  "limits": "Authoring snapshot, not supported execution or waiver. Report must come from actual installed Linux scenario; native missing report is not fabricated."
+}

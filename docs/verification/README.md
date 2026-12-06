@@ -78,6 +78,14 @@ reauthorize event provenance before expansion. New-source checks/reviews remain
 pending at authoring. Full BANK-01, command center and P2 exit remain incomplete;
 no broker, P3 work or acceptance is asserted.
 
+Continuation after merged59/d973abb511bc403a08f409225e10ed9791d196c6:
+previous source5ea68b7 passed311 cumulative checks. The current
+[BANK-01 connected-core verification candidate](P2_BANK01_CORE.md) adds
+two-tenant scenario/audit lineage and real controlled-T3 process-kill/ack-loss
+checks against the identical0.9.0 runtime wheel. New exact-source checks and
+separate review remain pending at authoring. Broader BANK-01/import/rebuild/RTL
+criteria and P2 exit remain incomplete; no runtime feature or approval is invented.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process
