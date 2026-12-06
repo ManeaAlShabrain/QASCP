@@ -77,3 +77,9 @@ required. P3 broker resilience, source correction/rebind, rebuild/reconciliation
 retention, complete BANK-01/command center and package/phase acceptance remain
 separate. No operational, customer, production, regulatory or rights clearance
 is asserted. Existing review findings retain their separate re-review states.
+
+Pre009 manual producer operation remains supported during actual populated
+upgrade tests: only coherent absence of both new projection storage and scope
+function selects the legacy manual path/policy digest. An inconsistent new
+capability, failed current authority lookup or data query fails closed. This is
+explicit schema compatibility, not a failed-query empty-data fallback.

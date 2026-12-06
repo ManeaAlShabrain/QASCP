@@ -166,18 +166,28 @@ class EventProjection(unittest.TestCase):
             conn.rollback()
 
     def test_08_installed_private_file_cli_receipt_and_safe_failure(self):
-        f=self.fixture()
+        f=self.fixture(grant=False)
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'projector.json'
+            operator=Path(folder)/'operator.json'
+            operator.write_text(json.dumps({'admin_dsn':self.lab.admin,'projection_authorization':
+                {'tenant':f['tenant'],'connector':f['connector'],'active':True,'expected_version':0}}))
+            operator.chmod(0o600)
+            granted=subprocess.run([sys.executable,str(ROOT/'scripts/p2_operator.py'),'projection-authorize'],
+                env={**os.environ,'QASCP_OPERATOR_FILE':str(operator)},capture_output=True,text=True,timeout=10)
+            self.assertEqual(granted.returncode,0,granted.stderr)
+            grant=json.loads(granted.stdout.strip().split('QASCP_OPERATOR_RECEIPT=')[1])
+            self.assertEqual(grant['version'],1)
             path.write_text(json.dumps({'tenant_dsn':self.lab.connections[f['tenant']],
                                        'command':{'tenant_id':f['tenant'],'event_id':f['event'],'confidence':0.4}}))
             path.chmod(0o600)
-            result=subprocess.run([sys.executable,'-I','-m','qascp.event_projector'],env={**os.environ,'QASCP_PROJECTOR_FILE':str(path)},capture_output=True,text=True,timeout=10)
+            executable=str(Path(sys.executable).with_name('qascp-project-event'))
+            result=subprocess.run([executable],env={**os.environ,'QASCP_PROJECTOR_FILE':str(path)},capture_output=True,text=True,timeout=10)
             self.assertEqual(result.returncode,0,result.stderr)
             receipt=json.loads(result.stdout.strip().split('QASCP_PROJECTION_RECEIPT=')[1])
             jsonschema.validate(receipt,self.receipt);self.assertEqual(receipt['outcome'],'processed')
             path.chmod(0o644)
-            denied=subprocess.run([sys.executable,'-I','-m','qascp.event_projector'],env={**os.environ,'QASCP_PROJECTOR_FILE':str(path)},capture_output=True,text=True,timeout=10)
+            denied=subprocess.run([executable],env={**os.environ,'QASCP_PROJECTOR_FILE':str(path)},capture_output=True,text=True,timeout=10)
             self.assertNotEqual(denied.returncode,0);self.assertNotIn('password',denied.stdout+denied.stderr)
 
     def test_09_nonempty008_upgrade_preserves_prior_records_without_backfill(self):
@@ -212,14 +222,15 @@ class EventProjection(unittest.TestCase):
         resolved=h.request(second,True);self.assertEqual(resolved.status_code,201,resolved.text);second['resolution']=resolved.json()['resolution_id']
         materialized=self.helper().request(second,True);self.assertEqual(materialized.status_code,201,materialized.text);second['event']=materialized.json()['event_id']
         self.run_projection(second)
-        first=self.graph(second['event'],query='?limit=1');self.assertEqual(first.status_code,200,first.text)
+        first=self.graph(second['event'],query='?depth=2&limit=1');self.assertEqual(first.status_code,200,first.text)
         cursor=first.json()['next_cursor']
         self.run_projection(f)
-        continued=self.graph(second['event'],query='?limit=1&cursor='+cursor)
+        self.assertEqual(len(self.graph(second['event'],query='?depth=2').json()['edges']),3)
+        continued=self.graph(second['event'],query='?depth=2&limit=1&cursor='+cursor)
         self.assertEqual(continued.status_code,200,continued.text)
         self.assertEqual(len(first.json()['edges'])+len(continued.json()['edges']),2)
         self.lab.operator.authorize_projection(self.lab.admin,f['tenant'],f['connector'],False,1)
-        self.assertIn(self.graph(second['event'],query='?limit=1&cursor='+cursor).status_code,(404,409))
+        self.assertIn(self.graph(second['event'],query='?depth=2&limit=1&cursor='+cursor).status_code,(404,409))
 
     def test_11_incomplete_persisted_projection_fails_closed_and_replay(self):
         f=self.fixture();self.run_projection(f)
@@ -227,7 +238,13 @@ class EventProjection(unittest.TestCase):
         try:
             self.assertEqual(self.graph(f['event']).status_code,503)
             with self.assertRaises(RuntimeError): self.run_projection(f)
-        finally: self.admin('INSERT INTO qascp.event_projection_edge VALUES(%s,%s,%s,%s,%s,%s)',row)
+        finally:
+            # Restore through the authenticated tenant role so deferred FORCE-RLS
+            # checks inspect the actual tenant rather than an unbound DBA session.
+            with closing(psycopg.connect(self.lab.connections[f['tenant']],autocommit=True)) as conn:
+                with conn.transaction():
+                    conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(f['tenant'],))
+                    conn.execute('INSERT INTO qascp.event_projection_edge VALUES(%s,%s,%s,%s,%s,%s)',row)
         self.assertEqual(self.graph(f['event']).status_code,200)
 
     def test_12_workload_grant_lock_held_until_projection_audit_commit(self):

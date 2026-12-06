@@ -142,5 +142,30 @@
       ]
     }
   ],
-  "limits": "Authoring-time snapshot, not final supported verification; failures are not waived."
+  "limits": "Authoring-time snapshot, not final supported verification; failures are not waived.",
+  "supported_candidate_history": [
+    {
+      "source": "5c1862c885c4a902d7518775bb31a138d3a2cc65",
+      "tested_merge": "35fddf70a614949d61e1e002ab5252892cff053e",
+      "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/47688126013",
+      "foundation": {
+        "tests": 182,
+        "outcome": "success"
+      },
+      "integration": {
+        "tests": 129,
+        "failures": 1,
+        "errors": 1,
+        "outcome": "failure"
+      },
+      "gate": "failure",
+      "scans": "not executed after required integration failure",
+      "findings": [
+        "New graph-scope lookup broke the actual pre009 manual producer in populated005 upgrade testing. Added explicit coherent legacy-schema capability support; partial/inconsistent new storage still fails closed.",
+        "Corruption-test restoration used an unbound DBA connection. Deferred FORCE-RLS projection checks correctly rejected its restore; use authenticated tenant-role context, without weakening constraints. The failed commit emitted one ResourceWarning; explicit tenant transaction/closing replaces that path."
+      ],
+      "additional_validation": "Strengthened actual private-file grant/installed console CLI coverage and depth2 snapshot test where the later projection is visible to a fresh query but absent from the retained snapshot.",
+      "limits": "New source needs fresh cumulative CI; no historical outcome is relabeled."
+    }
+  ]
 }

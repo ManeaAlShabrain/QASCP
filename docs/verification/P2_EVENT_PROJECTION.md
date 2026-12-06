@@ -110,6 +110,17 @@ actual commands/environment/results, including missing validators/dependencies
 and symlink limitations. Supported execution is separate. New source requires
 fresh cumulative evidence. Older successful runs retain their original scope.
 
+First candidate5c1862c in [run47688126013](https://github.com/ManeaAlShabrain/QASCP/actions/runs/47688126013)
+passed182 foundation tests but integration129 had one failure/one error; the
+gate failed and scans did not run. Actual pre009 manual producer compatibility
+was broken by the new scope lookup; coherent absent009 capability now retains
+the old manual path and its policy digest, while inconsistent new storage fails
+closed. The corruption-test restore used an unbound DBA connection, correctly
+rejected by deferred FORCE-RLS checks and emitting a connection warning. Restore
+now uses the authenticated tenant role and explicit exceptional cleanup; no
+constraint was relaxed. CLI grant/console and depth2 continuation checks were
+also strengthened. A new full supported run is required after these changes.
+
 Separate current-source security/architecture, substantive bilingual/source,
 requirements and verification reviews plus owner package/phase decisions remain
 required. MGRAPH-001/INTAKE-001 retain their separate re-review states.

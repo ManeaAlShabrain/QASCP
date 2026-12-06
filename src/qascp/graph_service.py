@@ -80,13 +80,22 @@ class Graph:
                           "ORDER BY s.source_id LIMIT 10002 FOR SHARE OF s,a",(context["tenant"],context["actor"])).fetchall()
         if len(rows)>10001:
             raise GraphBudgetExceeded("Policy input bound exceeded")
-        event_scopes=conn.execute("SELECT connector_id::text,source_id::text,policy_version "
-                                  "FROM qascp.lock_event_graph_scopes(%s,%s)",(context["tenant"],context["actor"])).fetchall()
+        # Explicit older-schema support for the existing manual producer during
+        # upgrade. Partial/inconsistent new storage fails closed, never empty.
+        capability=conn.execute("SELECT to_regclass('qascp.event_projection'),"
+                                "to_regprocedure('qascp.lock_event_graph_scopes(uuid,uuid)')").fetchone()
+        if (capability[0] is None)!=(capability[1] is None):
+            raise GraphError("Incomplete event graph storage")
+        event_scopes=(conn.execute("SELECT connector_id::text,source_id::text,policy_version "
+                                   "FROM qascp.lock_event_graph_scopes(%s,%s)",(context["tenant"],context["actor"])).fetchall()
+                      if capability[0] is not None else [])
         if len(event_scopes)>10001:
             raise GraphBudgetExceeded("Event policy input bound exceeded")
         context["event_connectors"]=[r[0] for r in event_scopes]
         material={"actor":context["actor"],"version":context["version"],"permissions":sorted(context["permissions"]),
-                  "sources":[[r[0],r[1],r[2],sorted(r[3])] for r in rows],"event_scopes":event_scopes}
+                  "sources":[[r[0],r[1],r[2],sorted(r[3])] for r in rows]}
+        if capability[0] is not None:
+            material["event_scopes"]=event_scopes
         digest=hashlib.sha256(json.dumps(material,sort_keys=True,separators=(",",":")).encode()).hexdigest()
         context["policy"]=digest
         return Scope(context["tenant"],context["actor"],digest),[r[0] for r in rows]
@@ -99,6 +108,8 @@ class Graph:
                           "ORDER BY r.resource_id LIMIT 10002 FOR SHARE OF r,b",(tenant,sources)).fetchall()
         if len(rows)>10001:
             raise GraphBudgetExceeded("Visible node bound exceeded")
+        if not connectors:
+            return tuple(Node(*r) for r in rows)
         projected=conn.execute("SELECT p.resource_id::text,'event' FROM qascp.event_projection p "
                                "JOIN qascp.resource_registry r ON r.tenant_id=p.tenant_id AND r.resource_id=p.resource_id AND r.resource_kind='event' "
                                "WHERE p.tenant_id=%s AND p.connector_id=ANY(%s::uuid[]) ORDER BY p.resource_id LIMIT 10002",
@@ -125,6 +136,8 @@ class Graph:
         if len(rows)>50000:
             raise GraphBudgetExceeded("Visible claim bound exceeded")
         manual=tuple(Edge(*r[:6],utc(r[6]),utc(r[7]),r[8],utc(r[9]) if r[9] else None) for r in rows)
+        if not connectors:
+            return manual
         headers=conn.execute("SELECT p.resource_id::text,p.edge_count,"
                              "(SELECT array_agg(DISTINCT l.resource_id ORDER BY l.resource_id) FROM qascp.observation_resolution_link l "
                              " WHERE l.tenant_id=p.tenant_id AND l.resolution_id=p.resolution_id AND l.kind='asset'),"
