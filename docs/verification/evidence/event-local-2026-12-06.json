@@ -161,5 +161,16 @@
     }
   ],
   "limits": "Authoring-time preparation snapshot, not final source-bound supported verification. No required failures are waived.",
-  "preparation_correction": "Initial Windows default decoding changed verifier regex separators and caused foundation/unit failure. Reapplied candidate edits from immutable UTF-8 baseline; initial outcomes/logs retained. No policy regex was relaxed."
+  "preparation_correction": "Initial Windows default decoding changed verifier regex separators and caused foundation/unit failure. Reapplied candidate edits from immutable UTF-8 baseline; initial outcomes/logs retained. No policy regex was relaxed.",
+  "supported_candidate_history": [
+    {
+      "source": "ccd63ad39a77f36c375ae3a92a91b40b3b7b8dcf",
+      "tested_merge": "7ad32e68e377165961a858ad643b7d3fef5b0518",
+      "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/47685292075",
+      "foundation": 177,
+      "integration": 115,
+      "gate": "success",
+      "limits": "Two ResourceWarnings for test connections after expected deferred-commit rejection; explicit closing added to exceptional test teardown. New source requires fresh cumulative CI; no passing outcome is relabeled."
+    }
+  ]
 }

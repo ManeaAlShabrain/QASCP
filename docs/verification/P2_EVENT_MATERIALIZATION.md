@@ -85,7 +85,15 @@ extra unit failure disappeared. The original failed outcomes remain in the
 record. Three new pure command tests and Python AST checks passed. The full
 validator still lacks openapi_spec_validator; cumulative Windows unit discovery
 reports112 entries with six dependency/symlink errors, and integration discovery
-has eight dependency import errors. No supported integration pass is claimed. Missing dependencies, Windows
+has eight dependency import errors. No supported integration pass is claimed by native preparation.
+
+First published sourceccd63ad passed177 unit plus115 integration checks/gate in
+[run47685292075](https://github.com/ManeaAlShabrain/QASCP/actions/runs/47685292075).
+Its bounded scans reported zero findings. The log also exposed two open-test-
+connection ResourceWarnings after expected deferred-commit failures in EV08.
+Exceptional test teardown now explicitly closes those connections, preserving
+the actual commit-failure assertions. This changed candidate requires fresh
+cumulative CI; the first run is historical evidence, not final-source proof. Missing dependencies, Windows
 symlink privileges and failed/skipped checks remain explicit. This document's
 pending state is an authoring-time snapshot; subsequent exact-source CI belongs
 to its immutable-source PR verification packet, not an invented self-approval.

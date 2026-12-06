@@ -1,5 +1,6 @@
 """Real installed T2 events: current authority, atomic ownership and outbox."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from importlib.resources import files
 import json
 from pathlib import Path
@@ -191,16 +192,20 @@ class EventMaterialization(unittest.TestCase):
 
     def test_08_deferred_event_domain_ownership_and_fixed_version(self):
         tenant=TENANTS[0]
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            with psycopg.connect(self.lab.connections[tenant]) as conn:
-                conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(tenant,))
-                conn.execute("INSERT INTO qascp.resource_registry VALUES(%s,%s,'event',1)",(tenant,str(uuid4())))
+        # A deferred commit rejection must also close the test connection when
+        # the driver's context-manager exit raises before normal teardown.
+        with closing(psycopg.connect(self.lab.connections[tenant])) as conn:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                with conn:
+                    conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(tenant,))
+                    conn.execute("INSERT INTO qascp.resource_registry VALUES(%s,%s,'event',1)",(tenant,str(uuid4())))
         f=self.fixture();result=self.request(f,True);self.assertEqual(result.status_code,201,result.text)
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            with psycopg.connect(self.lab.connections[tenant]) as conn:
-                conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(tenant,))
-                conn.execute('UPDATE qascp.resource_registry SET version=2 WHERE tenant_id=%s AND resource_id=%s',
-                             (tenant,result.json()['event_id']))
+        with closing(psycopg.connect(self.lab.connections[tenant])) as conn:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                with conn:
+                    conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(tenant,))
+                    conn.execute('UPDATE qascp.resource_registry SET version=2 WHERE tenant_id=%s AND resource_id=%s',
+                                 (tenant,result.json()['event_id']))
         self.assertEqual(self.request(f).status_code,200)
 
     def test_09_nonempty007_upgrade_preserves_old_domain_audit_and_permissions(self):
