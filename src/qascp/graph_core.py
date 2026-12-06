@@ -61,7 +61,7 @@ class Node:
 
     def __post_init__(self):
         uuid(self.id)
-        if self.kind not in ("asset", "identity"):
+        if self.kind not in ("asset", "identity", "event"):
             raise GraphError("Unsupported P2 graph node")
 
 
@@ -81,7 +81,7 @@ class Edge:
     def __post_init__(self):
         for value in (self.id, self.source_id, self.target_id, self.observation_id):
             uuid(value)
-        if self.relation not in ("owns", "runs_as", "accesses"):
+        if self.relation not in ("owns", "runs_as", "accesses", "observed_on"):
             raise GraphError("Unsupported P2 relationship")
         if ((self.relation == "accesses" and self.qualifier not in ("entitlement", "observed_use"))
                 or (self.relation != "accesses" and self.qualifier is not None)):
@@ -144,7 +144,8 @@ class Snapshot:
         nodes = {n.id: n for n in self.nodes}
         if len(nodes) != len(self.nodes) or len({e.id for e in self.edges}) != len(self.edges):
             raise GraphError("Duplicate graph identity")
-        pairs = {"owns": ("identity", "asset"), "runs_as": ("asset", "identity"), "accesses": ("identity", "asset")}
+        pairs = {"owns": ("identity", "asset"), "runs_as": ("asset", "identity"), "accesses": ("identity", "asset"),
+                 "observed_on": ("event", "asset")}
         for edge in self.edges:
             if edge.source_id not in nodes or edge.target_id not in nodes:
                 raise GraphError("Unresolved endpoint")

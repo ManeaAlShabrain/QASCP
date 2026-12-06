@@ -1,0 +1,146 @@
+{
+  "base": "bfcfdaa92736f7e37fcc6fadf7226fb245de8bfe",
+  "state": "Native preparation; supported Linux source-bound CI pending",
+  "environment": {
+    "system": "Windows",
+    "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "checks": [
+    {
+      "name": "foundation",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_foundation.py"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-foundation-20261206.log",
+      "summary": [
+        "Foundation verified: required files, links, structural bilingual parity, governance and product requirement mappings, backlog references, and evidence references."
+      ]
+    },
+    {
+      "name": "openapi",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_openapi_contracts.py"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-openapi-20261206.log",
+      "summary": [
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+      ]
+    },
+    {
+      "name": "projection-parser",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_projection_commands.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-projection-parser-20261206.log",
+      "summary": [
+        "Ran 3 tests in 0.001s",
+        "OK"
+      ]
+    },
+    {
+      "name": "graph-core",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_graph_core.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-graph-core-20261206.log",
+      "summary": [
+        "Ran 21 tests in 0.188s",
+        "OK"
+      ]
+    },
+    {
+      "name": "unit",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-unit-20261206.log",
+      "summary": [
+        "ERROR: test_graph_boundary_contracts (unittest.loader._FailedTest.test_graph_boundary_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_import_contracts (unittest.loader._FailedTest.test_graph_import_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_record_contracts (unittest.loader._FailedTest.test_graph_record_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_openapi_contracts (unittest.loader._FailedTest.test_openapi_contracts)",
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'",
+        "ERROR: test_security_contracts (unittest.loader._FailedTest.test_security_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_out_of_scope_symlink (test_verify_foundation.FoundationVerifierTests.test_out_of_scope_symlink)",
+        "Ran 117 tests in 46.149s",
+        "FAILED (errors=6)"
+      ]
+    },
+    {
+      "name": "integration",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "integration_tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-integration-20261206.log",
+      "summary": [
+        "ERROR: test_event_materialization (unittest.loader._FailedTest.test_event_materialization)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_event_projection (unittest.loader._FailedTest.test_event_projection)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_artifact (unittest.loader._FailedTest.test_graph_artifact)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_https (unittest.loader._FailedTest.test_graph_https)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_snapshot_db (unittest.loader._FailedTest.test_graph_snapshot_db)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_inventory (unittest.loader._FailedTest.test_inventory)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_intake (unittest.loader._FailedTest.test_observation_intake)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_resolution (unittest.loader._FailedTest.test_observation_resolution)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_tenant_foundation (unittest.loader._FailedTest.test_tenant_foundation)",
+        "ModuleNotFoundError: No module named 'jwt'",
+        "Ran 9 tests in 0.001s",
+        "FAILED (errors=9)"
+      ]
+    }
+  ],
+  "limits": "Authoring-time snapshot, not final supported verification; failures are not waived."
+}

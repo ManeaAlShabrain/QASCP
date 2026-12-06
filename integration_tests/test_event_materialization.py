@@ -223,7 +223,7 @@ class EventMaterialization(unittest.TestCase):
                 'observation_outbox','intake_audit','canonical_source_map','observation_resolution','observation_resolution_link','resolution_audit')
         before={name:self.admin('SELECT * FROM qascp.'+name+' ORDER BY 1,2',lab=lab) for name in tables}
         history=self.admin('SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version',lab=lab)
-        self.assertEqual(migrate(lab.migrator)['applied_versions'],['008_event_materialization.sql'])
+        self.assertEqual(migrate(lab.migrator)['applied_versions'],['008_event_materialization.sql','009_event_projection.sql'])
         for name in tables: self.assertEqual(self.admin('SELECT * FROM qascp.'+name+' ORDER BY 1,2',lab=lab),before[name])
         self.assertEqual(self.admin('SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version',lab=lab)[:7],history)
         self.assertEqual(self.admin('SELECT count(*) FROM qascp.event_record',lab=lab),[(0,)])

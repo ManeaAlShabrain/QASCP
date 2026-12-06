@@ -69,6 +69,15 @@ resolution. Current checks/reviews remain pending at authoring. Projection,
 consumer effects, full BANK-01 and P2 exit remain incomplete. Merge and passing
 checks do not supply package or phase acceptance.
 
+Continuation after merged58/bfcfdaa92736f7e37fcc6fadf7226fb245de8bfe:
+previous source64bfc13 passed292 cumulative checks. The current
+[controlled event projection candidate](P2_EVENT_PROJECTION.md) adds actual
+observed_on effects, atomic processed/duplicate receipts and a tenant graph
+position through a synchronous restricted SQL-workload CLI. Human graph reads
+reauthorize event provenance before expansion. New-source checks/reviews remain
+pending at authoring. Full BANK-01, command center and P2 exit remain incomplete;
+no broker, P3 work or acceptance is asserted.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process
