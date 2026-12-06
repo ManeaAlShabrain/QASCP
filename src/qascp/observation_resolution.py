@@ -13,6 +13,10 @@ class ResolutionFault(Exception):
 
 
 class Resolution:
+    audit_table="resolution_audit"
+    write_action="resolution.write"
+    read_action="resolution.read"
+
     def __init__(self,tenancy):
         self.tenancy=tenancy
 
@@ -22,7 +26,7 @@ class Resolution:
             raise AccessDenied()
         result,failure=None,None
         command_digest=digest(items) if items is not None else None
-        action="resolution.write" if items is not None else "resolution.read"
+        action=self.write_action if items is not None else self.read_action
         with pool.connection(timeout=3) as conn:
             conn.operation_deadline=time.monotonic()+5
             with conn.transaction():
@@ -51,7 +55,8 @@ class Resolution:
                             result=self.operation(conn,tenant,actor,observation,audit,correlation,authority,items)
                     except ResolutionFault as exc:
                         failure=exc
-                conn.execute("INSERT INTO qascp.resolution_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
+                # Table/action identifiers are fixed class constants, never request values.
+                conn.execute(f"INSERT INTO qascp.{self.audit_table}(tenant_id,audit_event_id,schema_version,actor_id,actor_type,"
                              "authorization_version,action,resource_type,resource_id,outcome,correlation_id,payload_digest) "
                              "VALUES(%s,%s,'1.0',%s,%s,%s,%s,'observation',%s,%s,%s,%s)",
                              (tenant,audit,actor,kind,str(version),action,observation,
