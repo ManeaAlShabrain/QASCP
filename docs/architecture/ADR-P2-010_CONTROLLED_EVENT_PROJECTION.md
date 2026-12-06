@@ -83,3 +83,7 @@ upgrade tests: only coherent absence of both new projection storage and scope
 function selects the legacy manual path/policy digest. An inconsistent new
 capability, failed current authority lookup or data query fails closed. This is
 explicit schema compatibility, not a failed-query empty-data fallback.
+
+The controlled connection reuses the existing HTTP pool restricted-role admission
+on every attempt: unsafe role flags, memberships or owned relations deny access
+before tenant payloads. Login/tenant equality alone is not sufficient admission.

@@ -167,5 +167,11 @@
       "additional_validation": "Strengthened actual private-file grant/installed console CLI coverage and depth2 snapshot test where the later projection is visible to a fresh query but absent from the retained snapshot.",
       "limits": "New source needs fresh cumulative CI; no historical outcome is relabeled."
     }
-  ]
+  ],
+  "admission_review": {
+    "intermediate_source": "bfb051d0f0df1834ea0c85b92edc718645a89010",
+    "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/47688818008",
+    "state_at_authoring": "verification in progress; not final-source evidence",
+    "change": "Reused existing HTTP pool restricted-role admission for each controlled connection, including role flags/membership/ownership. Added actual unsafe-CREATEDB denial probe to EP07; always restore NOCREATEDB. Another full source-bound run is required."
+  }
 }

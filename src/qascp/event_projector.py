@@ -8,7 +8,7 @@ import time
 from uuid import uuid4
 import psycopg
 from .config import strict_json,tls_dsn
-from .database import BoundedConnection
+from .database import BoundedConnection,configure_connection
 from .observation_resolution import Resolution
 from .projection_commands import command,source_time
 from .resolution_commands import digest
@@ -25,6 +25,9 @@ def project(dsn,value):
             conn.execute("SET LOCAL statement_timeout='2500ms'")
             conn.execute("SET LOCAL lock_timeout='1000ms'")
             conn.execute("SET LOCAL idle_in_transaction_session_timeout='3000ms'")
+            # Match the HTTP pool's restricted-role admission on every fresh
+            # controlled connection, including flags, role membership and ownership.
+            configure_connection(conn,tenant)
             identity=conn.execute('SELECT session_user,current_user,qascp_meta.bound_tenant()::text').fetchone()
             if identity!=("qascp_t_"+tenant.replace('-',''),"qascp_t_"+tenant.replace('-',''),tenant):
                 raise ValueError('Authenticated tenant workload required')

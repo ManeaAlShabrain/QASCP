@@ -28,7 +28,9 @@ DSNs require the existing TLS verification profile. No credentials/exception
 payload are printed. A failure exits nonzero with a generic restricted-channel
 message; success prints QASCP_PROJECTION_RECEIPT and an actual
 [consumer-receipt2.0](../../contracts/qascp-2/graph/consumer-receipt-v2.schema.json).
-The actual tenant SQL login, current_user and bound_tenant must match before
+The actual tenant SQL login must pass the existing HTTP-pool restricted-role
+admission (no superuser/BYPASSRLS/role-creation/database-creation/replication, role
+membership or owned relations); current_user and bound_tenant must match before
 tenant data access. The login shares the documented trusted application SQL
 boundary; this is not a separately isolated process identity or OIDC worker.
 
@@ -136,3 +138,10 @@ enterprise/production/regulatory/rights decisions remain outside this candidate.
 معًا. إعادة المحاولة لا تكرر الأثر، وسحب الصلاحيات يمنع التشغيل أو عرض الحدث.
 لا تمر العلاقات عبر حدث مخفي. الثقة معلنة وليست قياسًا، والدليل الأصلي غير
 متحقق منه. هذا لا يعتمد اكتمال BANK-01 أو خروج P2 ولا يبدأ P3.
+
+Final preparation review also aligned every fresh projector connection with the
+existing configure_connection restricted-role check, rather than checking only
+login/current_user/tenant binding. EP07 now verifies a temporarily unsafe
+CREATEDB synthetic role is rejected before receipt/effect access and restores
+NOCREATEDB afterward. This admission hardening requires another fresh complete
+source-bound run; earlier runs retain their own scope.

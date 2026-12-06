@@ -145,6 +145,13 @@ class EventProjection(unittest.TestCase):
         self.assertEqual(self.graph(a['event'],TENANTS[1]).status_code,404)
         with self.assertRaises(ValueError): project(self.lab.connections[a['tenant']],{'tenant_id':b['tenant'],'event_id':b['event'],'confidence':0.4})
         with self.assertRaises(ValueError): project(self.lab.connections[a['tenant']],{'tenant_id':a['tenant'],'event_id':b['event'],'confidence':0.4})
+        role='qascp_t_'+a['tenant'].replace('-','')
+        before=self.counts()
+        self.admin(psycopg.sql.SQL('ALTER ROLE {} CREATEDB').format(psycopg.sql.Identifier(role)))
+        try:
+            with self.assertRaises(ValueError): self.run_projection(a)
+            self.assertEqual(self.counts(),before)
+        finally: self.admin(psycopg.sql.SQL('ALTER ROLE {} NOCREATEDB').format(psycopg.sql.Identifier(role)))
         with psycopg.connect(self.lab.connections[a['tenant']]) as conn:
             conn.execute("SELECT set_config('qascp.tenant_id',%s,true)",(b['tenant'],))
             self.assertEqual(conn.execute('SELECT * FROM qascp.event_projection WHERE tenant_id=%s',(b['tenant'],)).fetchall(),[])
