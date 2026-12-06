@@ -386,7 +386,7 @@ class ObservationIntake(unittest.TestCase):
         with psycopg.connect(lab.admin) as conn:
             before={table:conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall() for table in tables}
             history=conn.execute("SELECT version,sha256,audit_event_id FROM public.qascp_migrations ORDER BY version").fetchall()
-        self.assertEqual(migrate(lab.migrator)["applied_versions"],["006_connector_intake.sql","007_observation_resolution.sql"])
+        self.assertEqual(migrate(lab.migrator)["applied_versions"],["006_connector_intake.sql","007_observation_resolution.sql","008_event_materialization.sql"])
         with psycopg.connect(lab.admin) as conn:
             for table in tables:
                 self.assertEqual(conn.execute("SELECT * FROM qascp."+table+" ORDER BY 1,2").fetchall(),before[table])

@@ -61,6 +61,14 @@ completion. Current exact-source checks/reviews and package/phase acceptance
 remain pending at authoring. Delivery, actual projection and BANK-01 remain
 incomplete; historical evidence is not relabeled.
 
+Continuation after merged57/b1cb8c657c854f4dcf366897676a71bfbff9292c:
+previous source856ec1d passed277 cumulative checks. The current
+[canonical event materialization candidate](P2_EVENT_MATERIALIZATION.md) adds
+explicit T2 domain ownership and atomic event outbox/audit after complete human
+resolution. Current checks/reviews remain pending at authoring. Projection,
+consumer effects, full BANK-01 and P2 exit remain incomplete. Merge and passing
+checks do not supply package or phase acceptance.
+
 The original audit #43 remains REJECTED /72.95 at4592eb230fadebb828c8b7d3b7972c6bd1aec012.
 All historical reports/failure evidence retain their original scope. The corrected
 candidate packet and final publication-head dispositions in #48 are AI process

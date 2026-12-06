@@ -87,4 +87,6 @@ def create_app():
     install_observation_routes(app, identity, tenancy)
     from .resolution_api import install_resolution_routes
     install_resolution_routes(app, identity, tenancy)
+    from .event_api import install_event_routes
+    install_event_routes(app, identity, tenancy)
     return app
