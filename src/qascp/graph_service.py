@@ -80,24 +80,46 @@ class Graph:
                           "ORDER BY s.source_id LIMIT 10002 FOR SHARE OF s,a",(context["tenant"],context["actor"])).fetchall()
         if len(rows)>10001:
             raise GraphBudgetExceeded("Policy input bound exceeded")
+        # Explicit older-schema support for the existing manual producer during
+        # upgrade. Partial/inconsistent new storage fails closed, never empty.
+        capability=conn.execute("SELECT to_regclass('qascp.event_projection'),"
+                                "to_regprocedure('qascp.lock_event_graph_scopes(uuid,uuid)')").fetchone()
+        if (capability[0] is None)!=(capability[1] is None):
+            raise GraphError("Incomplete event graph storage")
+        event_scopes=(conn.execute("SELECT connector_id::text,source_id::text,policy_version "
+                                   "FROM qascp.lock_event_graph_scopes(%s,%s)",(context["tenant"],context["actor"])).fetchall()
+                      if capability[0] is not None else [])
+        if len(event_scopes)>10001:
+            raise GraphBudgetExceeded("Event policy input bound exceeded")
+        context["event_connectors"]=[r[0] for r in event_scopes]
         material={"actor":context["actor"],"version":context["version"],"permissions":sorted(context["permissions"]),
                   "sources":[[r[0],r[1],r[2],sorted(r[3])] for r in rows]}
+        if capability[0] is not None:
+            material["event_scopes"]=event_scopes
         digest=hashlib.sha256(json.dumps(material,sort_keys=True,separators=(",",":")).encode()).hexdigest()
         context["policy"]=digest
         return Scope(context["tenant"],context["actor"],digest),[r[0] for r in rows]
 
     @staticmethod
-    def resources(conn,tenant,sources):
+    def resources(conn,tenant,sources,connectors=()):
         rows=conn.execute("SELECT r.resource_id::text,r.resource_kind FROM qascp.resource_registry r "
                           "JOIN qascp.source_binding b USING(tenant_id,resource_id,resource_kind) "
                           "WHERE r.tenant_id=%s AND b.source_id=ANY(%s::uuid[]) "
                           "ORDER BY r.resource_id LIMIT 10002 FOR SHARE OF r,b",(tenant,sources)).fetchall()
         if len(rows)>10001:
             raise GraphBudgetExceeded("Visible node bound exceeded")
-        return tuple(Node(*r) for r in rows)
+        if not connectors:
+            return tuple(Node(*r) for r in rows)
+        projected=conn.execute("SELECT p.resource_id::text,'event' FROM qascp.event_projection p "
+                               "JOIN qascp.resource_registry r ON r.tenant_id=p.tenant_id AND r.resource_id=p.resource_id AND r.resource_kind='event' "
+                               "WHERE p.tenant_id=%s AND p.connector_id=ANY(%s::uuid[]) ORDER BY p.resource_id LIMIT 10002",
+                               (tenant,list(connectors))).fetchall()
+        if len(rows)+len(projected)>10001:
+            raise GraphBudgetExceeded("Visible node bound exceeded")
+        return tuple(Node(*r) for r in rows+projected)
 
     @staticmethod
-    def claims(conn,tenant,sources,cutoff,ids=None):
+    def claims(conn,tenant,sources,cutoff,ids=None,connectors=()):
         selected=" AND c.claim_id=ANY(%s::uuid[])" if ids is not None else ""
         params=[tenant,sources,sources,sources,cutoff]
         if ids is not None:
@@ -113,7 +135,32 @@ class Graph:
                           " ORDER BY c.claim_id LIMIT 50001",params).fetchall()
         if len(rows)>50000:
             raise GraphBudgetExceeded("Visible claim bound exceeded")
-        return tuple(Edge(*r[:6],utc(r[6]),utc(r[7]),r[8],utc(r[9]) if r[9] else None) for r in rows)
+        manual=tuple(Edge(*r[:6],utc(r[6]),utc(r[7]),r[8],utc(r[9]) if r[9] else None) for r in rows)
+        if not connectors:
+            return manual
+        headers=conn.execute("SELECT p.resource_id::text,p.edge_count,"
+                             "(SELECT array_agg(DISTINCT l.resource_id ORDER BY l.resource_id) FROM qascp.observation_resolution_link l "
+                             " WHERE l.tenant_id=p.tenant_id AND l.resolution_id=p.resolution_id AND l.kind='asset'),"
+                             "(SELECT array_agg(e.target_id ORDER BY e.target_id) FROM qascp.event_projection_edge e "
+                             " WHERE e.tenant_id=p.tenant_id AND e.event_resource_id=p.resource_id) "
+                             "FROM qascp.event_projection p WHERE p.tenant_id=%s AND p.connector_id=ANY(%s::uuid[]) "
+                             "AND p.recorded_at<=%s ORDER BY p.resource_id LIMIT 10002",(tenant,list(connectors),cutoff)).fetchall()
+        if len(headers)>10001:
+            raise GraphBudgetExceeded("Projection input bound exceeded")
+        if any(expected is None or expected!=actual or len(actual)!=count for _,count,expected,actual in headers):
+            raise GraphError("Incomplete durable event projection")
+        params=[tenant,list(connectors),cutoff]
+        selected=" AND e.edge_id=ANY(%s::uuid[])" if ids is not None else ""
+        if ids is not None:
+            params.append(ids)
+        projected=conn.execute("SELECT e.edge_id::text,p.resource_id::text,e.target_id::text,'observed_on',p.observation_id::text,"
+                               "p.confidence,p.valid_from,p.recorded_at FROM qascp.event_projection_edge e "
+                               "JOIN qascp.event_projection p ON p.tenant_id=e.tenant_id AND p.resource_id=e.event_resource_id "
+                               "WHERE p.tenant_id=%s AND p.connector_id=ANY(%s::uuid[]) AND p.recorded_at<=%s"+selected+
+                               " ORDER BY e.edge_id LIMIT 50001",params).fetchall()
+        if len(manual)+len(projected)>50000:
+            raise GraphBudgetExceeded("Visible claim bound exceeded")
+        return manual+tuple(Edge(*r[:6],utc(r[6]),utc(r[7])) for r in projected)
 
     def assert_manual(self,tenant,identity,value,raw,correlation):
         digest=hashlib.sha256(raw).hexdigest()
@@ -176,9 +223,6 @@ class Graph:
     def read(self,tenant,identity,query,token,correlation):
         def operation(conn,context):
             scope,sources=self.policy(conn,context)
-            nodes=self.resources(conn,tenant,sources)
-            if query.root_id not in {n.id for n in nodes}:
-                raise GraphFault(404,"not_found")
             if token is None:
                 # An audited zero-position metadata bootstrap keeps availability
                 # independent of whether inaccessible sources contain any facts.
@@ -191,8 +235,12 @@ class Graph:
                                    "WHERE tenant_id=%s FOR SHARE",(tenant,)).fetchone()
                 if state is None:
                     raise GraphError("Missing graph state after initialization")
+            nodes=self.resources(conn,tenant,sources,context["event_connectors"])
+            if query.root_id not in {n.id for n in nodes}:
+                raise GraphFault(404,"not_found")
+            if token is None:
                 cutoff=utc(conn.execute("SELECT clock_timestamp()").fetchone()[0])
-                edges=self.claims(conn,tenant,sources,cutoff)
+                edges=self.claims(conn,tenant,sources,cutoff,connectors=context["event_connectors"])
                 snapshot=Snapshot(scope,str(uuid4()),state[0],"manual:"+str(state[1]),cutoff,cutoff,
                                   cutoff+timedelta(seconds=300),nodes,edges)
                 after=None
@@ -202,7 +250,7 @@ class Graph:
                 if snapshot is None:
                     raise GraphUnavailable("Restart authorized snapshot")
                 after=self.keys.verify(inner,snapshot,query,scope)
-                edges=self.claims(conn,tenant,sources,snapshot.knowledge_cutoff,[e.id for e in snapshot.edges])
+                edges=self.claims(conn,tenant,sources,snapshot.knowledge_cutoff,[e.id for e in snapshot.edges],context["event_connectors"])
                 current={e.id:e for e in edges}
                 if any(current.get(e.id)!=e for e in snapshot.edges) or not set(snapshot.nodes)<=set(nodes):
                     raise GraphUnavailable("Restart authorized snapshot")

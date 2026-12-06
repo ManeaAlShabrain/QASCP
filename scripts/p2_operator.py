@@ -102,6 +102,10 @@ def provision(admin_dsn, tenant, password, display_name, issuer, subject, actor)
             conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.event_record,qascp.event_outbox TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT SELECT ON qascp.event_outbox_document TO {}").format(sql.Identifier(role)))
             conn.execute(sql.SQL("GRANT INSERT ON qascp.event_audit TO {}").format(sql.Identifier(role)))
+        if conn.execute("SELECT to_regclass('qascp.event_projection')").fetchone()[0] is not None:
+            conn.execute(sql.SQL("GRANT SELECT,INSERT ON qascp.projection_receipt,qascp.event_projection,qascp.event_projection_edge TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT SELECT ON qascp.projection_receipt_document TO {}").format(sql.Identifier(role)))
+            conn.execute(sql.SQL("GRANT EXECUTE ON FUNCTION qascp.lock_projection_event(uuid,uuid),qascp.lock_event_graph_scopes(uuid,uuid) TO {}").format(sql.Identifier(role)))
         conn.execute("INSERT INTO qascp_meta.role_tenant VALUES (%s,%s)", (role, tenant))
         conn.execute("INSERT INTO qascp.tenant_profile VALUES (%s,%s)", (tenant, display_name))
         conn.execute("INSERT INTO qascp.membership VALUES (%s,%s,%s,%s,'user',true,1,ARRAY['tenancy:read'])",
@@ -267,6 +271,49 @@ def authorize_resolution(admin_dsn,tenant,connector,actor,source,active,expected
     return {"tenant_id":tenant,"connector_id":connector,"actor_id":actor,"version":version,"event_id":event,"correlation_id":correlation}
 
 
+def authorize_projection(admin_dsn,tenant,connector,active,expected_version):
+    tls_dsn(admin_dsn)
+    uuid_text(tenant);uuid_text(connector)
+    if type(active) is not bool or type(expected_version) is not int or not 0<=expected_version<2147483647:
+        raise ValueError("Explicit version and active flag required")
+    with psycopg.connect(admin_dsn) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        conn.execute("SET LOCAL statement_timeout='2500ms'")
+        conn.execute("SET LOCAL lock_timeout='1000ms'")
+        role="qascp_t_"+tenant.replace("-","")
+        if conn.execute("SELECT login_name FROM qascp_meta.role_tenant WHERE tenant_id=%s AND login_name=%s",(tenant,role)).fetchone() is None:
+            raise ValueError("Authenticated tenant workload binding required")
+        scope=conn.execute("SELECT r.actor_id::text,s.canonical_source_id::text FROM qascp.connector_registration r "
+                           "JOIN qascp.connector_resolution_scope s USING(tenant_id,connector_id) WHERE r.tenant_id=%s AND r.connector_id=%s",
+                           (tenant,connector)).fetchone()
+        if scope is None:
+            raise ValueError("Existing canonical namespace required")
+        member=conn.execute("SELECT active,actor_type,permissions FROM qascp.membership WHERE tenant_id=%s AND actor_id=%s FOR SHARE",
+                            (tenant,scope[0])).fetchone()
+        reg=conn.execute("SELECT active FROM qascp.connector_registration WHERE tenant_id=%s AND connector_id=%s FOR SHARE",(tenant,connector)).fetchone()
+        source=conn.execute("SELECT active FROM qascp.inventory_source WHERE tenant_id=%s AND source_id=%s FOR SHARE",(tenant,scope[1])).fetchone()
+        conn.execute("SELECT canonical_source_id FROM qascp.connector_resolution_scope WHERE tenant_id=%s AND connector_id=%s FOR SHARE",(tenant,connector))
+        if active and (not member or not member[0] or member[1]!="connector" or "observations:write" not in member[2]
+                       or not reg or not reg[0] or not source or not source[0]):
+            raise ValueError("Current connector/source authority required")
+        prior=conn.execute("SELECT version FROM qascp.projector_grant WHERE tenant_id=%s AND connector_id=%s FOR UPDATE",(tenant,connector)).fetchone()
+        if (prior[0] if prior else 0)!=expected_version:
+            raise ValueError("Stale projection grant")
+        version=expected_version+1
+        if prior:
+            conn.execute("UPDATE qascp.projector_grant SET active=%s,version=%s WHERE tenant_id=%s AND connector_id=%s",(active,version,tenant,connector))
+        else:
+            conn.execute("INSERT INTO qascp.projector_grant VALUES(%s,%s,%s,%s,%s,%s)",(tenant,connector,scope[1],role,active,version))
+        audit,correlation=str(uuid4()),str(uuid4())
+        digest=hashlib.sha256(json.dumps({"tenant":tenant,"connector":connector,"principal":role,"active":active,"version":version},
+                                         sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        conn.execute("INSERT INTO qascp.graph_audit(tenant_id,audit_event_id,schema_version,actor_id,actor_type,authorization_version,"
+                     "action,resource_type,resource_id,outcome,correlation_id,payload_digest) VALUES(%s,%s,'1.0','db:'||session_user,'workload',"
+                     "'projection-operator-policy-0.1','graph.projection.authorize','graph_source',%s,'succeeded',%s,%s)",
+                     (tenant,audit,connector,correlation,digest))
+    return {"tenant_id":tenant,"connector_id":connector,"version":version,"event_id":audit,"correlation_id":correlation}
+
+
 def main():
     import sys
     try:
@@ -286,6 +333,8 @@ def main():
             receipt = register_connector(value["admin_dsn"], **value["connector_registration"])
         elif sys.argv[1:] == ["resolution-authorize"]:
             receipt = authorize_resolution(value["admin_dsn"], **value["resolution_authorization"])
+        elif sys.argv[1:] == ["projection-authorize"]:
+            receipt = authorize_projection(value["admin_dsn"], **value["projection_authorization"])
         else:
             raise ValueError("Unknown operator action")
     except Exception:

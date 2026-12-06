@@ -42,6 +42,23 @@ class GraphFixture:
         return neighborhood(snapshot, query or Query(uid(10), depth=2), **values)
 
 
+class EventGraphTests(GraphFixture,unittest.TestCase):
+    def test_event_association_and_hidden_event_cannot_bridge_visible_assets(self):
+        nodes=(Node(uid(10),'asset'),Node(uid(11),'event'),Node(uid(12),'asset'))
+        edges=(self.edge(20,11,10,'observed_on'),self.edge(21,11,12,'observed_on'))
+        snapshot=self.snapshot_for(nodes,edges)
+        page,_=self.page(snapshot=snapshot,visible_nodes={uid(10),uid(12)})
+        self.assertEqual(page['edges'],[])
+        self.assertEqual(page['nodes'],[{'id':uid(10),'kind':'asset'}])
+
+    def test_observed_on_requires_event_to_asset_and_roundtrips_snapshot(self):
+        from src.qascp.graph_snapshot_codec import encode,decode
+        nodes=(Node(uid(10),'asset'),Node(uid(11),'event'))
+        snapshot=self.snapshot_for(nodes,(self.edge(20,11,10,'observed_on'),))
+        self.assertEqual(decode(encode(snapshot)),snapshot)
+        with self.assertRaises(GraphError): self.snapshot_for(nodes,(self.edge(20,10,11,'observed_on'),))
+
+
 class GraphCoreTests(GraphFixture, unittest.TestCase):
     def test_01_bfs_cycles_and_minimum_hop_order(self):
         page, after = self.page()

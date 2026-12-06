@@ -1,0 +1,177 @@
+{
+  "base": "bfcfdaa92736f7e37fcc6fadf7226fb245de8bfe",
+  "state": "Native preparation; supported Linux source-bound CI pending",
+  "environment": {
+    "system": "Windows",
+    "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "checks": [
+    {
+      "name": "foundation",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_foundation.py"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-foundation-20261206.log",
+      "summary": [
+        "Foundation verified: required files, links, structural bilingual parity, governance and product requirement mappings, backlog references, and evidence references."
+      ]
+    },
+    {
+      "name": "openapi",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "scripts/verify_openapi_contracts.py"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-openapi-20261206.log",
+      "summary": [
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'"
+      ]
+    },
+    {
+      "name": "projection-parser",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_projection_commands.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-projection-parser-20261206.log",
+      "summary": [
+        "Ran 3 tests in 0.001s",
+        "OK"
+      ]
+    },
+    {
+      "name": "graph-core",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_graph_core.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "projection-local-graph-core-20261206.log",
+      "summary": [
+        "Ran 21 tests in 0.188s",
+        "OK"
+      ]
+    },
+    {
+      "name": "unit",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-unit-20261206.log",
+      "summary": [
+        "ERROR: test_graph_boundary_contracts (unittest.loader._FailedTest.test_graph_boundary_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_import_contracts (unittest.loader._FailedTest.test_graph_import_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_record_contracts (unittest.loader._FailedTest.test_graph_record_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_openapi_contracts (unittest.loader._FailedTest.test_openapi_contracts)",
+        "ModuleNotFoundError: No module named 'openapi_spec_validator'",
+        "ERROR: test_security_contracts (unittest.loader._FailedTest.test_security_contracts)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_out_of_scope_symlink (test_verify_foundation.FoundationVerifierTests.test_out_of_scope_symlink)",
+        "Ran 117 tests in 46.149s",
+        "FAILED (errors=6)"
+      ]
+    },
+    {
+      "name": "integration",
+      "command": [
+        "C:\\Python314\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "integration_tests",
+        "-v"
+      ],
+      "exit_code": 1,
+      "log": "projection-local-integration-20261206.log",
+      "summary": [
+        "ERROR: test_event_materialization (unittest.loader._FailedTest.test_event_materialization)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_event_projection (unittest.loader._FailedTest.test_event_projection)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_artifact (unittest.loader._FailedTest.test_graph_artifact)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_https (unittest.loader._FailedTest.test_graph_https)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_graph_snapshot_db (unittest.loader._FailedTest.test_graph_snapshot_db)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_inventory (unittest.loader._FailedTest.test_inventory)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_intake (unittest.loader._FailedTest.test_observation_intake)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_observation_resolution (unittest.loader._FailedTest.test_observation_resolution)",
+        "ModuleNotFoundError: No module named 'jsonschema'",
+        "ERROR: test_tenant_foundation (unittest.loader._FailedTest.test_tenant_foundation)",
+        "ModuleNotFoundError: No module named 'jwt'",
+        "Ran 9 tests in 0.001s",
+        "FAILED (errors=9)"
+      ]
+    }
+  ],
+  "limits": "Authoring-time snapshot, not final supported verification; failures are not waived.",
+  "supported_candidate_history": [
+    {
+      "source": "5c1862c885c4a902d7518775bb31a138d3a2cc65",
+      "tested_merge": "35fddf70a614949d61e1e002ab5252892cff053e",
+      "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/47688126013",
+      "foundation": {
+        "tests": 182,
+        "outcome": "success"
+      },
+      "integration": {
+        "tests": 129,
+        "failures": 1,
+        "errors": 1,
+        "outcome": "failure"
+      },
+      "gate": "failure",
+      "scans": "not executed after required integration failure",
+      "findings": [
+        "New graph-scope lookup broke the actual pre009 manual producer in populated005 upgrade testing. Added explicit coherent legacy-schema capability support; partial/inconsistent new storage still fails closed.",
+        "Corruption-test restoration used an unbound DBA connection. Deferred FORCE-RLS projection checks correctly rejected its restore; use authenticated tenant-role context, without weakening constraints. The failed commit emitted one ResourceWarning; explicit tenant transaction/closing replaces that path."
+      ],
+      "additional_validation": "Strengthened actual private-file grant/installed console CLI coverage and depth2 snapshot test where the later projection is visible to a fresh query but absent from the retained snapshot.",
+      "limits": "New source needs fresh cumulative CI; no historical outcome is relabeled."
+    }
+  ],
+  "admission_review": {
+    "intermediate_source": "bfb051d0f0df1834ea0c85b92edc718645a89010",
+    "run": "https://github.com/ManeaAlShabrain/QASCP/actions/runs/47688818008",
+    "state_at_authoring": "verification in progress; not final-source evidence",
+    "change": "Reused existing HTTP pool restricted-role admission for each controlled connection, including role flags/membership/ownership. Added actual unsafe-CREATEDB denial probe to EP07; always restore NOCREATEDB. Another full source-bound run is required."
+  }
+}
